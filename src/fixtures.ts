@@ -1,0 +1,185 @@
+import { addDays } from "./dates";
+import type { Dataset } from "./types";
+
+export const SAMPLE_IDS = {
+  overdue: "10000000-0000-4000-8000-000000000001",
+  today: "10000000-0000-4000-8000-000000000002",
+  tomorrow: "10000000-0000-4000-8000-000000000003",
+  undated: "10000000-0000-4000-8000-000000000004",
+  waiting: "10000000-0000-4000-8000-000000000005",
+  needs: "10000000-0000-4000-8000-000000000006",
+  hold: "10000000-0000-4000-8000-000000000007",
+  won: "10000000-0000-4000-8000-000000000008",
+  lost: "10000000-0000-4000-8000-000000000009",
+  shut: "10000000-0000-4000-8000-00000000000a",
+  maple: "10000000-0000-4000-8000-00000000000b",
+} as const;
+
+function at(today: string, hour: number, minute = 0): string {
+  const [year, month, day] = today.split("-").map(Number);
+  return new Date(year!, month! - 1, day!, hour, minute, 0, 0).toISOString();
+}
+
+/** Fictional deals for development and verification. Not loaded in normal use. */
+export function buildSampleDataset(today: string): Dataset {
+  const yesterday = addDays(today, -1);
+  const tomorrow = addDays(today, 1);
+  return {
+    version: 1,
+    deals: [
+      {
+        id: SAMPLE_IDS.overdue,
+        title: "Revised warehouse quote",
+        company: "Copperline Roofing",
+        stage: "proposal",
+        nextAction: "Send revised quote",
+        nextActionOwner: "us",
+        dueDate: yesterday,
+        createdAt: at(today, 8),
+        updatedAt: at(today, 9),
+      },
+      {
+        id: SAMPLE_IDS.today,
+        title: "Pricing confirmation",
+        company: "Bright Parcel Co.",
+        stage: "decision",
+        nextAction: "Call to confirm pricing",
+        nextActionOwner: "us",
+        dueDate: today,
+        createdAt: at(today, 8, 10),
+        updatedAt: at(today, 10),
+      },
+      {
+        id: SAMPLE_IDS.tomorrow,
+        title: "Spring proposal",
+        company: "Paper & Pine",
+        stage: "proposal",
+        nextAction: "Email the proposal",
+        nextActionOwner: "us",
+        dueDate: tomorrow,
+        createdAt: at(today, 8, 20),
+        updatedAt: at(today, 11),
+      },
+      {
+        id: SAMPLE_IDS.undated,
+        title: "Discovery questions",
+        company: "Kindred Goods",
+        stage: "in_conversation",
+        nextAction: "Draft discovery questions",
+        nextActionOwner: "us",
+        dueDate: null,
+        createdAt: at(today, 8, 30),
+        updatedAt: at(today, 12),
+      },
+      {
+        id: SAMPLE_IDS.waiting,
+        title: "Location count",
+        company: "Lumen Transit",
+        stage: "in_conversation",
+        nextAction: "Client to confirm number of locations",
+        nextActionOwner: "them",
+        dueDate: null,
+        createdAt: at(today, 8, 40),
+        updatedAt: at(today, 13),
+      },
+      {
+        id: SAMPLE_IDS.needs,
+        title: "New Wharf Studio",
+        company: null,
+        stage: "new",
+        nextAction: null,
+        nextActionOwner: null,
+        dueDate: null,
+        createdAt: at(today, 8, 50),
+        updatedAt: at(today, 14),
+      },
+      {
+        id: SAMPLE_IDS.hold,
+        title: "Spring remodel",
+        company: "Oak Street Market",
+        stage: "on_hold",
+        nextAction: null,
+        nextActionOwner: null,
+        dueDate: null,
+        createdAt: at(today, 7),
+        updatedAt: at(today, 7, 30),
+      },
+      {
+        id: SAMPLE_IDS.won,
+        title: "Lobby refresh",
+        company: "Westwind Hotels",
+        stage: "won",
+        nextAction: null,
+        nextActionOwner: null,
+        dueDate: null,
+        createdAt: at(today, 7, 10),
+        updatedAt: at(today, 7, 40),
+      },
+      {
+        id: SAMPLE_IDS.lost,
+        title: "Catering pilot",
+        company: "Copper Kettle",
+        stage: "lost",
+        nextAction: null,
+        nextActionOwner: null,
+        dueDate: null,
+        createdAt: at(today, 7, 20),
+        updatedAt: at(today, 7, 50),
+      },
+      {
+        id: SAMPLE_IDS.shut,
+        title: "Brand retainer",
+        company: "Fieldnote Studio",
+        stage: "shut_down",
+        nextAction: null,
+        nextActionOwner: null,
+        dueDate: null,
+        createdAt: at(today, 7, 25),
+        updatedAt: at(today, 7, 55),
+      },
+      {
+        id: SAMPLE_IDS.maple,
+        title: "Three-location rollout",
+        company: "Maple Row Dental",
+        stage: "proposal",
+        nextAction: "Send revised quote",
+        nextActionOwner: "us",
+        dueDate: tomorrow,
+        createdAt: at(today, 9, 15),
+        updatedAt: at(today, 15),
+      },
+    ],
+    contacts: [
+      {
+        id: "20000000-0000-4000-8000-000000000001",
+        dealId: SAMPLE_IDS.maple,
+        name: "Priya Shah",
+        role: "Office manager",
+        email: "priya@maplerow.example",
+        phone: "+1 555-014-4820",
+      },
+      {
+        id: "20000000-0000-4000-8000-000000000002",
+        dealId: SAMPLE_IDS.maple,
+        name: "Jonah Ellis",
+        role: "Operations lead",
+        email: "jonah@maplerow.example",
+        phone: "(555) 019-2200",
+      },
+    ],
+    notes: [
+      {
+        id: "30000000-0000-4000-8000-000000000002",
+        dealId: SAMPLE_IDS.maple,
+        body: "Asked for a revised quote before Friday.\nThey want the west office included.",
+        createdAt: at(today, 16),
+      },
+      {
+        id: "30000000-0000-4000-8000-000000000001",
+        dealId: SAMPLE_IDS.maple,
+        body: "Intro call. They have three locations.",
+        createdAt: at(today, 8, 5),
+      },
+    ],
+  };
+}
