@@ -19,8 +19,22 @@ export function EditDealDialog({ deal, onClose }: { deal: Deal; onClose: () => v
   const actionErrorId = useId();
   const ownerErrorId = useId();
   const dateErrorId = useId();
+  const descriptionId = useId();
+  const startId = useId();
+  const projectDueId = useId();
+  const responsibleId = useId();
+  const currentTaskId = useId();
+  const nextTaskId = useId();
+  const taskDueId = useId();
   const [title, setTitle] = useState(deal.title);
   const [company, setCompany] = useState(deal.company ?? "");
+  const [description, setDescription] = useState(deal.description ?? "");
+  const [startDate, setStartDate] = useState(deal.startDate ?? "");
+  const [projectDueDate, setProjectDueDate] = useState(deal.projectDueDate ?? "");
+  const [responsibleName, setResponsibleName] = useState(deal.responsibleName ?? "");
+  const [currentTask, setCurrentTask] = useState(deal.nextAction ?? "");
+  const [nextTask, setNextTask] = useState(deal.nextTask ?? "");
+  const [taskDueDate, setTaskDueDate] = useState(deal.taskDueDate ?? deal.dueDate ?? "");
   const [stage, setStage] = useState(deal.stage);
   const [note, setNote] = useState("");
   const [nextAction, setNextAction] = useState("");
@@ -38,19 +52,25 @@ export function EditDealDialog({ deal, onClose }: { deal: Deal; onClose: () => v
     event.preventDefault();
     if (lock.current) return;
     lock.current = true;
+    const stayingActive = isActiveStage(stage) && isActiveStage(deal.stage);
+    const details = {
+      title,
+      company,
+      stage,
+      note,
+      nextAction,
+      nextActionOwner: owner,
+      dueDate,
+      description,
+      startDate,
+      projectDueDate,
+      responsibleName,
+      nextTask,
+      ...(stayingActive ? { currentTask, taskDueDate } : {}),
+    };
     const result = await commit(
-      (current) =>
-        updateDealDetails(
-          current,
-          deal.id,
-          { title, company, stage, note, nextAction, nextActionOwner: owner, dueDate },
-          liveIds(),
-        ),
-      {
-        method: "PATCH",
-        path: `/api/deals/${deal.id}`,
-        body: { title, company, stage, note, nextAction, nextActionOwner: owner, dueDate },
-      },
+      (current) => updateDealDetails(current, deal.id, details, liveIds()),
+      { method: "PATCH", path: `/api/deals/${deal.id}`, body: details },
     );
     if (!result.ok) {
       lock.current = false;
@@ -66,7 +86,7 @@ export function EditDealDialog({ deal, onClose }: { deal: Deal; onClose: () => v
       <form className="form" onSubmit={onSubmit}>
         <FormAlert message={saveError ?? errors.form} />
         <div className="field">
-          <label htmlFor={titleId}>Deal title</label>
+          <label htmlFor={titleId}>Project name</label>
           <input
             id={titleId}
             autoFocus
@@ -79,9 +99,50 @@ export function EditDealDialog({ deal, onClose }: { deal: Deal; onClose: () => v
           <FieldError id={titleErrorId} message={errors.title} />
         </div>
         <div className="field">
-          <label htmlFor={companyId}>Company</label>
+          <label htmlFor={companyId}>Client</label>
           <input id={companyId} value={company} autoComplete="organization" onChange={(event) => setCompany(event.target.value)} />
         </div>
+        <div className="field">
+          <label htmlFor={descriptionId}>Project description</label>
+          <textarea id={descriptionId} rows={3} value={description} onChange={(event) => setDescription(event.target.value)} />
+        </div>
+        <div className="field">
+          <label htmlFor={startId}>Start date</label>
+          <input id={startId} type="date" value={startDate} aria-invalid={Boolean(errors.startDate)} onChange={(event) => setStartDate(event.target.value)} />
+          <FieldError id={`${startId}-error`} message={errors.startDate} />
+        </div>
+        <div className="field">
+          <label htmlFor={projectDueId}>Project due date</label>
+          <input id={projectDueId} type="date" value={projectDueDate} aria-invalid={Boolean(errors.projectDueDate)} onChange={(event) => setProjectDueDate(event.target.value)} />
+          <FieldError id={`${projectDueId}-error`} message={errors.projectDueDate} />
+        </div>
+        <div className="field">
+          <label htmlFor={responsibleId}>Responsible person</label>
+          <input id={responsibleId} value={responsibleName} placeholder="Kenny or Client" onChange={(event) => setResponsibleName(event.target.value)} />
+          <p className="quiet">Use Client when the point of contact owns the current task. Texts go out every other day.</p>
+        </div>
+        {isActiveStage(stage) && !reopening ? (
+          <>
+            <div className="field">
+              <label htmlFor={currentTaskId}>Current task</label>
+              <input id={currentTaskId} value={currentTask} onChange={(event) => setCurrentTask(event.target.value)} />
+            </div>
+            <div className="field">
+              <label htmlFor={nextTaskId}>Next task</label>
+              <input id={nextTaskId} value={nextTask} onChange={(event) => setNextTask(event.target.value)} />
+            </div>
+            <div className="field">
+              <label htmlFor={taskDueId}>Current task due date</label>
+              <input id={taskDueId} type="date" value={taskDueDate} aria-invalid={Boolean(errors.taskDueDate)} onChange={(event) => setTaskDueDate(event.target.value)} />
+              <FieldError id={`${taskDueId}-error`} message={errors.taskDueDate} />
+            </div>
+          </>
+        ) : (
+          <div className="field">
+            <label htmlFor={nextTaskId}>Next task</label>
+            <input id={nextTaskId} value={nextTask} onChange={(event) => setNextTask(event.target.value)} />
+          </div>
+        )}
         <div className="field">
           <label htmlFor={stageId}>Stage</label>
           <select id={stageId} value={stage} onChange={(event) => setStage(event.target.value as typeof stage)}>

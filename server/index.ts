@@ -4,6 +4,7 @@ import { loadEnvFile } from "./env.ts";
 import { createHttpServer } from "./http.ts";
 import { migrate } from "./migrate.ts";
 import { configurePg, createPool, createPostgresStores } from "./postgres.ts";
+import { twilioSender } from "./twilio.ts";
 
 loadEnvFile();
 
@@ -25,6 +26,7 @@ const handle = createApp({
   allowRegistration: process.env.ALLOW_REGISTRATION !== "false",
   clientOrigin: process.env.CLIENT_ORIGIN ?? "http://localhost:5173",
   secureCookies: process.env.NODE_ENV === "production",
+  sendSms: twilioSender(process.env),
 });
 
 const port = Number(process.env.PORT ?? 3001);

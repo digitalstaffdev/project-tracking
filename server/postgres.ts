@@ -1,7 +1,7 @@
 import { Pool, types, type Pool as PgPool, type PoolClient } from "pg";
 import type { Dataset } from "../src/types.ts";
 import type { AuthStore } from "./auth.ts";
-import { mapContact, mapDeal, mapNote, type ContactRow, type DealRow, type NoteRow } from "./rows.ts";
+import { mapContact, mapDeal, mapNote, mapTeamMember, type ContactRow, type DealRow, type NoteRow, type TeamMemberRow } from "./rows.ts";
 import type { TrackerStore } from "./tracker.ts";
 
 const TRACKER_LOCK = 481516234;
@@ -69,11 +69,13 @@ async function readDataset(client: PoolClient): Promise<Dataset> {
   const deals = await client.query<DealRow>("SELECT * FROM deals");
   const contacts = await client.query<ContactRow>("SELECT * FROM contacts");
   const notes = await client.query<NoteRow>("SELECT * FROM notes");
+  const team = await client.query<TeamMemberRow>("SELECT * FROM team_members");
   return {
     version: 1,
     deals: deals.rows.map(mapDeal),
     contacts: contacts.rows.map(mapContact),
     notes: notes.rows.map(mapNote),
+    teamMembers: team.rows.map(mapTeamMember),
   };
 }
 
@@ -82,8 +84,10 @@ async function replaceDataset(client: PoolClient, data: Dataset): Promise<void> 
   for (const deal of data.deals) {
     await client.query(
       `INSERT INTO deals (
-        id, title, company, stage, next_action, next_action_owner, due_date, created_at, updated_at
-      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
+        id, title, company, stage, next_action, next_action_owner, due_date,
+        description, start_date, project_due_date, next_task, responsible_name, task_due_date, last_reminder_at,
+        created_at, updated_at
+      ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16)`,
       [
         deal.id,
         deal.title,
@@ -92,6 +96,13 @@ async function replaceDataset(client: PoolClient, data: Dataset): Promise<void> 
         deal.nextAction,
         deal.nextActionOwner,
         deal.dueDate,
+        deal.description ?? null,
+        deal.startDate ?? null,
+        deal.projectDueDate ?? null,
+        deal.nextTask ?? null,
+        deal.responsibleName ?? null,
+        deal.taskDueDate ?? null,
+        deal.lastReminderAt ?? null,
         deal.createdAt,
         deal.updatedAt,
       ],
@@ -107,6 +118,13 @@ async function replaceDataset(client: PoolClient, data: Dataset): Promise<void> 
     await client.query(
       `INSERT INTO notes (id, deal_id, body, created_at) VALUES ($1, $2, $3, $4)`,
       [note.id, note.dealId, note.body, note.createdAt],
+    );
+  }
+  await client.query("DELETE FROM team_members");
+  for (const member of data.teamMembers ?? []) {
+    await client.query(
+      "INSERT INTO team_members (id, name, phone, updated_at) VALUES ($1, $2, $3, $4)",
+      [member.id, member.name, member.phone, member.updatedAt],
     );
   }
 }

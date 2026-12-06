@@ -1,5 +1,5 @@
 import { addDays } from "./dates";
-import type { Dataset } from "./types";
+import type { Dataset, Deal } from "./types";
 
 export const SAMPLE_IDS = {
   overdue: "10000000-0000-4000-8000-000000000001",
@@ -148,7 +148,17 @@ export function buildSampleDataset(today: string): Dataset {
         createdAt: at(today, 9, 15),
         updatedAt: at(today, 15),
       },
-    ],
+    ].map((deal) => ({
+      description: null,
+      startDate: null,
+      projectDueDate: null,
+      nextTask: null,
+      responsibleName: null,
+      taskDueDate: null,
+      lastReminderAt: null,
+      ...deal,
+    })) as Deal[],
+    teamMembers: [],
     contacts: [
       {
         id: "20000000-0000-4000-8000-000000000001",

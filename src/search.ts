@@ -8,7 +8,7 @@ export function dealMatchesQuery(deal: Deal, contacts: Contact[], query: string)
   const text = query.trim().toLowerCase();
   if (!text) return true;
 
-  const fields = [deal.title, deal.company ?? ""];
+  const fields = [deal.title, deal.company ?? "", deal.description ?? "", deal.responsibleName ?? "", deal.nextTask ?? "", deal.nextAction ?? ""];
   for (const contact of contacts) {
     fields.push(contact.name, contact.email ?? "", contact.phone ?? "");
   }

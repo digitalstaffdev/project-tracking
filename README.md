@@ -49,3 +49,5 @@ curl -b cookies.txt -H "Content-Type: application/json" -d "{\"title\":\"Manual 
 ```
 
 `npm test` does not need Postgres. Set `RUN_DB_TESTS=1` to also run the database check against the local `DATABASE_URL`.
+
+Active projects text the responsible person every other morning. Set `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, and `TWILIO_FROM_NUMBER` on the API and the reminder job. Save each teammate's mobile number in the app. If the responsible person is `Client`, the text goes to that project's contact number.

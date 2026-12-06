@@ -1,6 +1,7 @@
 import { isActiveStage, isStage, type Stage } from "./stages";
 import type { Dataset, Deal, Owner } from "./types";
-import { blankToNull, parseEmail, parseNextMove, type FieldErrors, type NextMoveInput } from "./validation";
+import { isClientName, toE164 } from "./reminders";
+import { blankToNull, parseOptionalDate, parseEmail, parseNextMove, type FieldErrors, type NextMoveInput } from "./validation";
 
 export type IdSource = {
   id: () => string;
@@ -26,6 +27,13 @@ export type DealDetailsInput = {
   nextAction: string;
   nextActionOwner: "" | Owner;
   dueDate: string;
+  description?: string;
+  startDate?: string;
+  projectDueDate?: string;
+  nextTask?: string;
+  responsibleName?: string;
+  currentTask?: string;
+  taskDueDate?: string;
 };
 
 function replaceDeal(data: Dataset, deal: Deal): Dataset {
@@ -53,6 +61,13 @@ export function createDeal(
     nextAction: null,
     nextActionOwner: null,
     dueDate: null,
+    description: null,
+    startDate: null,
+    projectDueDate: null,
+    nextTask: null,
+    responsibleName: null,
+    taskDueDate: null,
+    lastReminderAt: null,
     createdAt: now,
     updatedAt: now,
   };
@@ -72,6 +87,8 @@ export function updateDealDetails(data: Dataset, dealId: string, input: DealDeta
   const stage: Stage = input.stage;
   const move = nextMoveAfterStageChange(deal, stage, input);
   if (!move.ok) return move;
+  const project = projectFields(deal, stage, input, move.value);
+  if (!project.ok) return project;
 
   const now = ids.now();
   const noteBody = input.note.trim();
@@ -85,12 +102,83 @@ export function updateDealDetails(data: Dataset, dealId: string, input: DealDeta
     title,
     company: blankToNull(input.company),
     stage,
-    nextAction: move.value.nextAction,
-    nextActionOwner: move.value.nextActionOwner,
-    dueDate: move.value.dueDate,
+    nextAction: project.value.nextAction,
+    nextActionOwner: project.value.nextActionOwner,
+    dueDate: project.value.dueDate,
+    description: project.value.description,
+    startDate: project.value.startDate,
+    projectDueDate: project.value.projectDueDate,
+    nextTask: project.value.nextTask,
+    responsibleName: project.value.responsibleName,
+    taskDueDate: project.value.taskDueDate,
     updatedAt: now,
   };
   return { ok: true, data: { ...replaceDeal(data, updated), notes } };
+}
+
+function keptText(value: string | undefined, current: string | null): string | null {
+  return value === undefined ? current : blankToNull(value);
+}
+
+function projectFields(
+  deal: Deal,
+  stage: Stage,
+  input: DealDetailsInput,
+  move: { nextAction: string | null; nextActionOwner: Owner | null; dueDate: string | null },
+): { ok: true; value: Pick<Deal, "nextAction" | "nextActionOwner" | "dueDate" | "description" | "startDate" | "projectDueDate" | "nextTask" | "responsibleName" | "taskDueDate"> } | { ok: false; errors: FieldErrors } {
+  const errors: FieldErrors = {};
+  const start = input.startDate === undefined ? { ok: true as const, value: deal.startDate ?? null } : parseOptionalDate(input.startDate);
+  const projectDue = input.projectDueDate === undefined ? { ok: true as const, value: deal.projectDueDate ?? null } : parseOptionalDate(input.projectDueDate);
+  const taskDue = input.taskDueDate === undefined ? { ok: true as const, value: deal.taskDueDate ?? null } : parseOptionalDate(input.taskDueDate);
+  if (!start.ok) errors.startDate = "Enter a valid start date.";
+  if (!projectDue.ok) errors.projectDueDate = "Enter a valid project due date.";
+  if (!taskDue.ok) errors.taskDueDate = "Enter a valid task due date.";
+  if (!start.ok || !projectDue.ok || !taskDue.ok) return { ok: false, errors };
+
+  const active = isActiveStage(stage);
+  let nextAction = move.nextAction;
+  let nextActionOwner = move.nextActionOwner;
+  let dueDate = move.dueDate;
+  let taskDueDate = active ? taskDue.value : null;
+  const responsibleName = keptText(input.responsibleName, deal.responsibleName ?? null);
+  const nextTask = active ? keptText(input.nextTask, deal.nextTask ?? null) : null;
+
+  if (active && isActiveStage(deal.stage) && input.currentTask !== undefined) {
+    const current = input.currentTask.trim();
+    if (!current) {
+      nextAction = null;
+      nextActionOwner = null;
+      dueDate = null;
+      taskDueDate = null;
+    } else if (isClientName(responsibleName)) {
+      nextAction = current;
+      nextActionOwner = "them";
+      dueDate = null;
+      taskDueDate = taskDue.value;
+    } else {
+      nextAction = current;
+      nextActionOwner = "us";
+      dueDate = taskDue.value;
+      taskDueDate = taskDue.value;
+    }
+  } else if (active && !isActiveStage(deal.stage)) {
+    taskDueDate = dueDate;
+  }
+
+  return {
+    ok: true,
+    value: {
+      nextAction,
+      nextActionOwner,
+      dueDate,
+      description: keptText(input.description, deal.description ?? null),
+      startDate: start.value,
+      projectDueDate: projectDue.value,
+      nextTask,
+      responsibleName,
+      taskDueDate,
+    },
+  };
 }
 
 function nextMoveAfterStageChange(
@@ -125,6 +213,7 @@ export function updateNextMove(data: Dataset, dealId: string, input: NextMoveInp
     nextAction: parsed.value.nextAction,
     nextActionOwner: parsed.value.nextActionOwner,
     dueDate: parsed.value.dueDate,
+    taskDueDate: parsed.value.nextActionOwner === "us" ? parsed.value.dueDate : deal.taskDueDate ?? null,
     updatedAt: ids.now(),
   };
   return { ok: true, data: replaceDeal(data, updated) };
@@ -217,6 +306,40 @@ export function removeContact(data: Dataset, contactId: string, ids: IdSource): 
     data: {
       ...replaceDeal(data, { ...deal, updatedAt: ids.now() }),
       contacts: data.contacts.filter((item) => item.id !== contactId),
+    },
+  };
+}
+
+export function saveTeamMember(
+  data: Dataset,
+  input: { name: string; phone: string },
+  ids: IdSource,
+): MutationResult {
+  const name = input.name.trim();
+  if (!name) return { ok: false, errors: { name: "Enter a name." } };
+  const phone = blankToNull(input.phone);
+  if (phone && !toE164(phone)) return { ok: false, errors: { phone: "Enter a mobile number with an area code." } };
+  const now = ids.now();
+  const existing = data.teamMembers.find((member) => member.name.toLowerCase() === name.toLowerCase());
+  const member = {
+    id: existing?.id ?? ids.id(),
+    name: existing?.name ?? name,
+    phone,
+    updatedAt: now,
+  };
+  const teamMembers = existing
+    ? data.teamMembers.map((item) => (item.id === existing.id ? member : item))
+    : [...data.teamMembers, member];
+  return { ok: true, data: { ...data, teamMembers } };
+}
+
+export function stampReminders(data: Dataset, dealIds: string[], sentAt: string): MutationResult {
+  const ids = new Set(dealIds);
+  return {
+    ok: true,
+    data: {
+      ...data,
+      deals: data.deals.map((deal) => (ids.has(deal.id) ? { ...deal, lastReminderAt: sentAt } : deal)),
     },
   };
 }

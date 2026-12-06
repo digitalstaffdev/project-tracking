@@ -9,11 +9,12 @@ import { EditDealDialog } from "../components/EditDealDialog";
 import { NextMoveDialog } from "../components/NextMoveDialog";
 import { dashboardReturnPath } from "../dashboardState";
 import { dueStatus, formatDateOnly, formatTimestamp } from "../dates";
+import { reminderTarget, taskDue } from "../reminders";
 import { addNote, liveIds, removeContact } from "../mutations";
 import { contactsForDeal, hasNextAction, notesForDeal } from "../queries";
 import { isActiveStage, STAGE_LABEL } from "../stages";
 import { useStore } from "../store";
-import type { Contact } from "../types";
+import type { Contact, Deal, TeamMember } from "../types";
 import type { FieldErrors } from "../validation";
 
 export function DealPage() {
@@ -61,7 +62,20 @@ export function DealPage() {
             <h1>{deal.title}</h1>
             <StageBadge stage={deal.stage} />
           </div>
-          <p className="company">{deal.company ?? "No company"}</p>
+          <p className="company">{deal.company ?? "No client"}</p>
+          {deal.description ? <p>{deal.description}</p> : null}
+          <dl className="facts">
+            <dt>Start</dt>
+            <dd>{deal.startDate ? <time dateTime={deal.startDate}>{formatDateOnly(deal.startDate)}</time> : "Not set"}</dd>
+            <dt>Project due</dt>
+            <dd>{deal.projectDueDate ? <time dateTime={deal.projectDueDate}>{formatDateOnly(deal.projectDueDate)}</time> : "Not set"}</dd>
+            <dt>Responsible</dt>
+            <dd>{deal.responsibleName ?? "Not set"}</dd>
+            <dt>Next task</dt>
+            <dd>{deal.nextTask ?? "Not set"}</dd>
+            <dt>Text reminder</dt>
+            <dd>{reminderLine(deal, contacts, data.teamMembers)}</dd>
+          </dl>
           <button type="button" onClick={() => setEditing(true)}>
             Edit details
           </button>
@@ -71,25 +85,21 @@ export function DealPage() {
           {active && hasNextAction(deal) && deal.nextAction ? (
             <>
               <dl className="facts">
-                <dt>Next action</dt>
+                <dt>Current task</dt>
                 <dd>{deal.nextAction}</dd>
                 <dt>Ball in court</dt>
                 <dd>{deal.nextActionOwner ? <OwnerBadge owner={deal.nextActionOwner} /> : "Not set"}</dd>
-                {deal.nextActionOwner === "us" ? (
-                  <>
-                    <dt>Due date</dt>
-                    <dd>
-                      {deal.dueDate ? (
-                        <>
-                          {status === "overdue" || status === "today" ? <UrgencyBadge status={status} /> : null}{" "}
-                          <time dateTime={deal.dueDate}>{formatDateOnly(deal.dueDate)}</time>
-                        </>
-                      ) : (
-                        "No due date"
-                      )}
-                    </dd>
-                  </>
-                ) : null}
+                <dt>Task due</dt>
+                <dd>
+                  {taskDue(deal) ? (
+                    <>
+                      {deal.nextActionOwner === "us" && (status === "overdue" || status === "today") ? <UrgencyBadge status={status} /> : null}{" "}
+                      <time dateTime={taskDue(deal) ?? undefined}>{formatDateOnly(taskDue(deal) ?? "")}</time>
+                    </>
+                  ) : (
+                    "No due date"
+                  )}
+                </dd>
               </dl>
               <button type="button" onClick={() => setNextMoveOpen(true)}>
                 Edit next step
@@ -161,6 +171,14 @@ export function DealPage() {
       ) : null}
     </div>
   );
+}
+
+function reminderLine(deal: Deal, contacts: Contact[], team: TeamMember[]): string {
+  if (!isActiveStage(deal.stage)) return "No texts while this project is inactive.";
+  const target = reminderTarget(deal, contacts, team);
+  if (target.reason) return target.reason;
+  const last = deal.lastReminderAt ? ` Last text ${formatTimestamp(deal.lastReminderAt)}.` : " No text sent yet.";
+  return `Every other morning to ${target.name}.${last}`;
 }
 
 function NotesSection({

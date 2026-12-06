@@ -1,6 +1,6 @@
 import { isValidDateOnly } from "./dates";
 import { isStage } from "./stages";
-import type { Contact, Dataset, Deal, Note } from "./types";
+import type { Contact, Dataset, Deal, Note, TeamMember } from "./types";
 
 export const STORAGE_KEY = "deal-tracker:v1";
 
@@ -16,7 +16,26 @@ export type KeyValueStore = {
 };
 
 export function emptyDataset(): Dataset {
-  return { version: 1, deals: [], contacts: [], notes: [] };
+  return { version: 1, deals: [], contacts: [], notes: [], teamMembers: [] };
+}
+
+export function completeDataset(data: Dataset): Dataset {
+  return {
+    version: 1,
+    contacts: data.contacts,
+    notes: data.notes,
+    teamMembers: data.teamMembers ?? [],
+    deals: data.deals.map((deal) => ({
+      ...deal,
+      description: deal.description ?? null,
+      startDate: deal.startDate ?? null,
+      projectDueDate: deal.projectDueDate ?? null,
+      nextTask: deal.nextTask ?? null,
+      responsibleName: deal.responsibleName ?? null,
+      taskDueDate: deal.taskDueDate ?? null,
+      lastReminderAt: deal.lastReminderAt ?? null,
+    })),
+  };
 }
 
 export function loadDataset(store: Pick<KeyValueStore, "getItem">): LoadResult {
@@ -30,7 +49,7 @@ export function loadDataset(store: Pick<KeyValueStore, "getItem">): LoadResult {
   try {
     const parsed: unknown = JSON.parse(raw);
     if (!isDataset(parsed)) return { status: "unreadable", message: READ_ERROR };
-    return { status: "ready", data: parsed };
+    return { status: "ready", data: completeDataset(parsed) };
   } catch {
     return { status: "unreadable", message: READ_ERROR };
   }
@@ -69,7 +88,25 @@ function isDeal(value: unknown): value is Deal {
   if (!isNullableText(value.nextAction)) return false;
   if (value.nextActionOwner !== null && value.nextActionOwner !== "us" && value.nextActionOwner !== "them") return false;
   if (value.dueDate !== null && (typeof value.dueDate !== "string" || !isValidDateOnly(value.dueDate))) return false;
+  if (!optionalDate(value.startDate) || !optionalDate(value.projectDueDate) || !optionalDate(value.taskDueDate)) return false;
+  if (!optionalText(value.description) || !optionalText(value.nextTask) || !optionalText(value.responsibleName)) return false;
+  if (value.lastReminderAt !== undefined && value.lastReminderAt !== null && !isInstant(value.lastReminderAt)) return false;
   return isInstant(value.createdAt) && isInstant(value.updatedAt);
+}
+
+function optionalText(value: unknown): boolean {
+  return value === undefined || isNullableText(value);
+}
+
+function optionalDate(value: unknown): boolean {
+  return value === undefined || value === null || (typeof value === "string" && isValidDateOnly(value));
+}
+
+function isTeamMember(value: unknown): value is TeamMember {
+  if (!isRecord(value)) return false;
+  if (!isPresentText(value.id) || !isPresentText(value.name)) return false;
+  if (!isNullableText(value.phone)) return false;
+  return isInstant(value.updatedAt);
 }
 
 function isContact(value: unknown): value is Contact {
@@ -87,5 +124,6 @@ function isNote(value: unknown): value is Note {
 export function isDataset(value: unknown): value is Dataset {
   if (!isRecord(value) || value.version !== 1) return false;
   if (!Array.isArray(value.deals) || !Array.isArray(value.contacts) || !Array.isArray(value.notes)) return false;
+  if (value.teamMembers !== undefined && (!Array.isArray(value.teamMembers) || !value.teamMembers.every(isTeamMember))) return false;
   return value.deals.every(isDeal) && value.contacts.every(isContact) && value.notes.every(isNote);
 }

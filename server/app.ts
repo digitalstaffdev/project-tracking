@@ -5,6 +5,7 @@ import {
   createDeal,
   liveIds,
   removeContact,
+  saveTeamMember,
   updateContact,
   updateDealDetails,
   updateNextMove,
@@ -14,6 +15,8 @@ import {
 import { parseEmail } from "../src/validation.ts";
 import type { NextMoveInput } from "../src/validation.ts";
 import { hashPassword, hashToken, newToken, verifyPassword, type AuthStore, type SessionUser } from "./auth.ts";
+import { runReminders } from "./reminderRun.ts";
+import type { TextMessage } from "./twilio.ts";
 import type { TrackerStore } from "./tracker.ts";
 
 const SESSION_SECONDS = 60 * 60 * 24 * 30;
@@ -25,6 +28,7 @@ export type AppDeps = {
   allowRegistration: boolean;
   clientOrigin: string;
   secureCookies: boolean;
+  sendSms?: (message: TextMessage) => Promise<void>;
 };
 
 type Route = {
@@ -56,6 +60,8 @@ export function createApp(deps: AppDeps): (request: Request) => Promise<Response
     { method: "PATCH", path: "/api/contacts/:id", auth: true, handle: (ctx) => editContact(deps, ctx) },
     { method: "DELETE", path: "/api/contacts/:id", auth: true, handle: (ctx) => deleteContact(deps, ctx) },
     { method: "POST", path: "/api/deals/:id/notes", auth: true, handle: (ctx) => createNote(deps, ctx) },
+    { method: "POST", path: "/api/team", auth: true, handle: (ctx) => saveTeam(deps, ctx) },
+    { method: "POST", path: "/api/reminders/run", auth: true, handle: () => reminders(deps) },
   ];
 
   return async (request) => {
@@ -140,6 +146,13 @@ async function editDeal(deps: AppDeps, ctx: RequestCtx): Promise<Response> {
     nextAction: text(ctx.body.nextAction),
     nextActionOwner: owner(ctx.body.nextActionOwner),
     dueDate: text(ctx.body.dueDate),
+    description: optionalText(ctx.body, "description"),
+    startDate: optionalText(ctx.body, "startDate"),
+    projectDueDate: optionalText(ctx.body, "projectDueDate"),
+    nextTask: optionalText(ctx.body, "nextTask"),
+    responsibleName: optionalText(ctx.body, "responsibleName"),
+    currentTask: optionalText(ctx.body, "currentTask"),
+    taskDueDate: optionalText(ctx.body, "taskDueDate"),
   };
   const id = ctx.params.id ?? "";
   return commit(deps, (current) => updateDealDetails(current, id, input, liveIds()));
@@ -168,6 +181,17 @@ async function editContact(deps: AppDeps, ctx: RequestCtx): Promise<Response> {
 async function deleteContact(deps: AppDeps, ctx: RequestCtx): Promise<Response> {
   const id = ctx.params.id ?? "";
   return commit(deps, (current) => removeContact(current, id, liveIds()));
+}
+
+async function saveTeam(deps: AppDeps, ctx: RequestCtx): Promise<Response> {
+  return commit(deps, (current) =>
+    saveTeamMember(current, { name: text(ctx.body.name), phone: text(ctx.body.phone) }, liveIds()),
+  );
+}
+
+async function reminders(deps: AppDeps): Promise<Response> {
+  const summary = await runReminders({ tracker: deps.tracker, now: deps.now(), sendSms: deps.sendSms });
+  return json(200, summary);
 }
 
 async function createNote(deps: AppDeps, ctx: RequestCtx): Promise<Response> {
@@ -218,6 +242,10 @@ function contactInput(body: Record<string, unknown>): ContactInput {
 
 function text(value: unknown): string {
   return typeof value === "string" ? value : "";
+}
+
+function optionalText(body: Record<string, unknown>, key: string): string | undefined {
+  return key in body ? text(body[key]) : undefined;
 }
 
 function owner(value: unknown): "" | "us" | "them" {

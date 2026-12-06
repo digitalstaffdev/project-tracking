@@ -10,7 +10,21 @@ export type Deal = {
   nextAction: string | null;
   nextActionOwner: Owner | null;
   dueDate: string | null;
+  description: string | null;
+  startDate: string | null;
+  projectDueDate: string | null;
+  nextTask: string | null;
+  responsibleName: string | null;
+  taskDueDate: string | null;
+  lastReminderAt: string | null;
   createdAt: string;
+  updatedAt: string;
+};
+
+export type TeamMember = {
+  id: string;
+  name: string;
+  phone: string | null;
   updatedAt: string;
 };
 
@@ -35,4 +49,5 @@ export type Dataset = {
   deals: Deal[];
   contacts: Contact[];
   notes: Note[];
+  teamMembers: TeamMember[];
 };

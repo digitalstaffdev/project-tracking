@@ -1,5 +1,5 @@
 import { isStage } from "../src/stages.ts";
-import type { Contact, Deal, Note, Owner } from "../src/types.ts";
+import type { Contact, Deal, Note, Owner, TeamMember } from "../src/types.ts";
 
 export type DealRow = {
   id: string;
@@ -9,7 +9,21 @@ export type DealRow = {
   next_action: string | null;
   next_action_owner: string | null;
   due_date: Date | string | null;
+  description: string | null;
+  start_date: Date | string | null;
+  project_due_date: Date | string | null;
+  next_task: string | null;
+  responsible_name: string | null;
+  task_due_date: Date | string | null;
+  last_reminder_at: Date | string | null;
   created_at: Date | string;
+  updated_at: Date | string;
+};
+
+export type TeamMemberRow = {
+  id: string;
+  name: string;
+  phone: string | null;
   updated_at: Date | string;
 };
 
@@ -62,7 +76,23 @@ export function mapDeal(row: DealRow): Deal {
     nextAction: row.next_action,
     nextActionOwner: owner(row.next_action_owner),
     dueDate: dateOnly(row.due_date),
+    description: row.description,
+    startDate: dateOnly(row.start_date),
+    projectDueDate: dateOnly(row.project_due_date),
+    nextTask: row.next_task,
+    responsibleName: row.responsible_name,
+    taskDueDate: dateOnly(row.task_due_date),
+    lastReminderAt: row.last_reminder_at ? instant(row.last_reminder_at) : null,
     createdAt: instant(row.created_at),
+    updatedAt: instant(row.updated_at),
+  };
+}
+
+export function mapTeamMember(row: TeamMemberRow): TeamMember {
+  return {
+    id: row.id,
+    name: row.name,
+    phone: row.phone,
     updatedAt: instant(row.updated_at),
   };
 }

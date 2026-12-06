@@ -39,6 +39,13 @@ function deal(partial: Partial<Deal> & Pick<Deal, "id" | "title">): Deal {
     nextAction: partial.nextAction ?? null,
     nextActionOwner: partial.nextActionOwner ?? null,
     dueDate: partial.dueDate ?? null,
+    description: partial.description ?? null,
+    startDate: partial.startDate ?? null,
+    projectDueDate: partial.projectDueDate ?? null,
+    nextTask: partial.nextTask ?? null,
+    responsibleName: partial.responsibleName ?? null,
+    taskDueDate: partial.taskDueDate ?? null,
+    lastReminderAt: partial.lastReminderAt ?? null,
     createdAt: partial.createdAt ?? "2026-12-01T00:00:00.000Z",
     updatedAt: partial.updatedAt ?? "2026-12-01T00:00:00.000Z",
     id: partial.id,
@@ -47,7 +54,7 @@ function deal(partial: Partial<Deal> & Pick<Deal, "id" | "title">): Deal {
 }
 
 function dataset(deals: Deal[], extras: Partial<Dataset> = {}): Dataset {
-  return { version: 1, deals, contacts: extras.contacts ?? [], notes: extras.notes ?? [] };
+  return { version: 1, deals, contacts: extras.contacts ?? [], notes: extras.notes ?? [], teamMembers: extras.teamMembers ?? [] };
 }
 
 function titles(data: Dataset, selection: DashboardSelection): string[] {

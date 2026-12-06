@@ -66,6 +66,11 @@ button.danger { background: var(--danger); border-color: var(--danger); color: #
 .header-tools { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; }
 .account-email { color: #f6f1e7; font-size: 0.92rem; }
 .auth-form { max-width: 28rem; }
+.project-line { margin: 0.15rem 0 0; }
+.reminder-panel { margin-bottom: 1.25rem; }
+.reminder-form { max-width: 28rem; }
+.team-list { list-style: none; padding: 0; display: grid; gap: 0.35rem; }
+.team-list li { display: flex; gap: 0.75rem; align-items: baseline; }
 
 .brand {
   color: #f6f1e7;

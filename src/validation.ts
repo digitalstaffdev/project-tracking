@@ -15,7 +15,20 @@ export type FieldErrors = {
   phone?: string;
   body?: string;
   form?: string;
+  description?: string;
+  startDate?: string;
+  projectDueDate?: string;
+  nextTask?: string;
+  responsibleName?: string;
+  taskDueDate?: string;
 };
+
+export function parseOptionalDate(value: string): { ok: true; value: string | null } | { ok: false; message: string } {
+  const trimmed = value.trim();
+  if (!trimmed) return { ok: true, value: null };
+  if (!isValidDateOnly(trimmed)) return { ok: false, message: "Enter a valid date." };
+  return { ok: true, value: trimmed };
+}
 
 export type NextMoveInput = {
   nextAction: string;
