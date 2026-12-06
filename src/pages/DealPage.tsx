@@ -11,7 +11,7 @@ import { dashboardReturnPath } from "../dashboardState";
 import { dueStatus, formatDateOnly, formatTimestamp } from "../dates";
 import { assigneeOf, reminderTarget, taskDue } from "../reminders";
 import { addNote, liveIds, removeContact } from "../mutations";
-import { contactsForDeal, hasNextAction, notesForDeal } from "../queries";
+import { contactsForDeal, hasNextAction, inOurCourt, notesForDeal } from "../queries";
 import { isActiveStage, STAGE_LABEL } from "../stages";
 import { useStore } from "../store";
 import type { AccountUser, Contact, Deal } from "../types";
@@ -96,7 +96,7 @@ export function DealPage() {
             </div>
           </dl>
         </section>
-        <section className="panel next-move" aria-labelledby="next-move-heading">
+        <section className={inOurCourt(deal) ? "panel next-move ours" : "panel next-move"} aria-labelledby="next-move-heading">
           <div className="section-head">
             <h2 id="next-move-heading">Next move</h2>
             {active ? (

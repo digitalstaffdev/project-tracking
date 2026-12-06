@@ -3,7 +3,7 @@ import { dealMatchesQuery } from "./search";
 import { isActiveStage, lifecycleOf, type Lifecycle, type Stage } from "./stages";
 import type { Contact, Dataset, Deal, Note } from "./types";
 
-export type QuickView = "work_today" | "our_court" | "waiting" | "needs_step";
+export type QuickView = "my_tasks" | "work_today" | "our_court" | "waiting" | "needs_step";
 
 export type DashboardSelection = {
   tab: Lifecycle;
@@ -28,6 +28,10 @@ export function needsNextStep(deal: Deal): boolean {
   return isActiveStage(deal.stage) && !hasNextAction(deal);
 }
 
+export function isMyTask(deal: Deal, userId: string | null): boolean {
+  return Boolean(userId) && isActiveStage(deal.stage) && deal.assigneeId === userId;
+}
+
 export function inWorkToday(deal: Deal, today: string): boolean {
   const status = dueStatus(deal.dueDate, today);
   return inOurCourt(deal) && (status === "overdue" || status === "today");
@@ -45,8 +49,9 @@ export function notesForDeal(data: Dataset, dealId: string): Note[] {
 
 export type OverviewCounts = Record<QuickView | Lifecycle | "won" | "lost" | "shut_down", number>;
 
-export function overviewCounts(deals: Deal[], today: string): OverviewCounts {
+export function overviewCounts(deals: Deal[], today: string, userId: string | null = null): OverviewCounts {
   const counts: OverviewCounts = {
+    my_tasks: 0,
     work_today: 0,
     our_court: 0,
     waiting: 0,
@@ -61,6 +66,7 @@ export function overviewCounts(deals: Deal[], today: string): OverviewCounts {
   for (const deal of deals) {
     counts[lifecycleOf(deal.stage)] += 1;
     if (deal.stage === "won" || deal.stage === "lost" || deal.stage === "shut_down") counts[deal.stage] += 1;
+    if (isMyTask(deal, userId)) counts.my_tasks += 1;
     if (inWorkToday(deal, today)) counts.work_today += 1;
     if (inOurCourt(deal)) counts.our_court += 1;
     if (inWaiting(deal)) counts.waiting += 1;
@@ -75,29 +81,32 @@ export function stageChoiceCounts(
   tab: Lifecycle,
   view: QuickView | null,
   today: string,
+  userId: string | null = null,
 ): Partial<Record<Stage, number>> {
   const counts: Partial<Record<Stage, number>> = {};
   for (const deal of deals) {
     if (lifecycleOf(deal.stage) !== tab) continue;
-    if (tab === "active" && view && !matchesQuickView(deal, view, today)) continue;
+    if (tab === "active" && view && !matchesQuickView(deal, view, today, userId)) continue;
     counts[deal.stage] = (counts[deal.stage] ?? 0) + 1;
   }
   return counts;
 }
 
-export function selectDeals(data: Dataset, selection: DashboardSelection, today: string): Deal[] {
+export function selectDeals(data: Dataset, selection: DashboardSelection, today: string, userId: string | null = null): Deal[] {
   const view = selection.tab === "active" ? selection.view : null;
   const rows = data.deals.filter((deal) => {
     if (lifecycleOf(deal.stage) !== selection.tab) return false;
-    if (view && !matchesQuickView(deal, view, today)) return false;
+    if (view && !matchesQuickView(deal, view, today, userId)) return false;
     if (selection.stage && deal.stage !== selection.stage) return false;
     return dealMatchesQuery(deal, contactsForDeal(data, deal.id), selection.query);
   });
   return sortDeals(rows, view);
 }
 
-function matchesQuickView(deal: Deal, view: QuickView, today: string): boolean {
+function matchesQuickView(deal: Deal, view: QuickView, today: string, userId: string | null): boolean {
   switch (view) {
+    case "my_tasks":
+      return isMyTask(deal, userId);
     case "work_today":
       return inWorkToday(deal, today);
     case "our_court":
@@ -124,7 +133,7 @@ function byDueThenUpdated(a: Deal, b: Deal): number {
 
 function sortDeals(deals: Deal[], view: QuickView | null): Deal[] {
   const copy = [...deals];
-  if (view === "work_today" || view === "our_court") copy.sort(byDueThenUpdated);
+  if (view === "my_tasks" || view === "work_today" || view === "our_court") copy.sort(byDueThenUpdated);
   else copy.sort(byUpdatedDesc);
   return copy;
 }

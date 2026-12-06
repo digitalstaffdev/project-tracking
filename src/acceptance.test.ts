@@ -116,6 +116,17 @@ describe("dashboard queues", () => {
     expect(counts.work_today).toBe(3);
     expect(counts.our_court).toBe(5);
   });
+
+  it("shows active projects assigned to the signed-in person", () => {
+    const data = dataset([
+      deal({ id: "mine", title: "Mine", stage: "in_conversation", assigneeId: "u-miljan" }),
+      deal({ id: "kenny", title: "Kennys", stage: "in_conversation", assigneeId: "u-kenny" }),
+      deal({ id: "held", title: "Held", stage: "on_hold", assigneeId: "u-miljan" }),
+    ]);
+    expect(overviewCounts(data.deals, today, "u-miljan").my_tasks).toBe(1);
+    expect(selectDeals(data, active("my_tasks"), today, "u-miljan").map((item) => item.title)).toEqual(["Mine"]);
+    expect(selectDeals(data, active("my_tasks"), today, null)).toEqual([]);
+  });
 });
 
 describe("stage changes, contacts, and notes", () => {

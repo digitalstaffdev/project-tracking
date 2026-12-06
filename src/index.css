@@ -204,7 +204,7 @@ h2 { font-size: 0.95rem; margin: 0; }
 
 .overview {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 0.75rem;
   margin: 1rem 0;
 }
@@ -237,6 +237,7 @@ h2 { font-size: 0.95rem; margin: 0; }
   justify-content: center;
   flex: none;
 }
+.overview-icon.view-my_tasks { background: #e0f2fe; color: #0369a1; }
 .overview-icon.view-work_today { background: #fde8ee; color: #e11d48; }
 .overview-icon.view-our_court { background: #ede9fe; color: #7c3aed; }
 .overview-icon.view-waiting { background: #fef3c7; color: #d97706; }
@@ -326,7 +327,7 @@ input, select, textarea {
 
 .issue-scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
 
-.issue-table { width: 100%; border-collapse: collapse; min-width: 760px; }
+.issue-table { width: 100%; border-collapse: collapse; min-width: 760px; container-type: inline-size; }
 
 .issue-table th {
   text-align: left;
@@ -347,6 +348,41 @@ input, select, textarea {
 
 .issue-table tbody tr:last-child td { border-bottom: 0; }
 .issue-table tbody tr:hover td { background: var(--hover); }
+
+@property --ours {
+  syntax: "<number>";
+  inherits: true;
+  initial-value: 0.35;
+}
+@keyframes ours-pulse {
+  0%, 100% { --ours: 0.32; }
+  50% { --ours: 1; }
+}
+tr.ours,
+.panel.ours {
+  animation: ours-pulse 3.2s ease-in-out infinite;
+}
+tr.ours td:first-child { position: relative; }
+tr.ours td:first-child::after {
+  content: "";
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 100cqi;
+  pointer-events: none;
+  border: 1px solid color-mix(in srgb, var(--accent) calc(var(--ours) * 100%), transparent);
+  box-shadow: inset 0 0 16px color-mix(in srgb, var(--accent) calc(var(--ours) * 34%), transparent);
+}
+.panel.ours {
+  border-color: color-mix(in srgb, var(--accent) calc(var(--ours) * 100%), transparent);
+  box-shadow: inset 0 0 22px color-mix(in srgb, var(--accent) calc(var(--ours) * 28%), transparent);
+}
+@media (prefers-reduced-motion: reduce) {
+  tr.ours,
+  .panel.ours { animation: none; --ours: 0.72; }
+}
 
 .issue-link { color: var(--link); font-weight: 650; text-decoration: none; }
 .task-cell { display: grid; justify-items: start; gap: 0.3rem; }
@@ -548,6 +584,7 @@ fieldset { border: 0; padding: 0; margin: 0; }
   --warning-bg: #3a2e18;
   --warning-border: #6b5424;
 }
+:root[data-theme="dark"] .overview-icon.view-my_tasks { background: #0c3348; color: #7dd3fc; }
 :root[data-theme="dark"] .overview-icon.view-work_today { background: #3f1d2a; color: #fb7185; }
 :root[data-theme="dark"] .overview-icon.view-our_court { background: #2e1065; color: #ddd6fe; }
 :root[data-theme="dark"] .overview-icon.view-waiting { background: #3b2a0a; color: #fcd34d; }
@@ -568,6 +605,10 @@ fieldset { border: 0; padding: 0; margin: 0; }
 
 @media (min-width: 720px) {
   .deal-top { flex-direction: row; justify-content: space-between; align-items: baseline; }
+}
+
+@media (max-width: 1100px) {
+  .overview { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
 @media (max-width: 800px) {

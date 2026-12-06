@@ -5,12 +5,13 @@ import { OwnerBadge, StageBadge, UrgencyBadge } from "../components/Badges";
 import { dueStatus, formatDateOnly, formatUpdated } from "../dates";
 import { assigneeOf, taskDue } from "../reminders";
 import { parseDashboard, rememberDashboardQuery, selectionSearch } from "../dashboardState";
-import { hasNextAction, overviewCounts, selectDeals, stageChoiceCounts, type QuickView } from "../queries";
+import { hasNextAction, inOurCourt, overviewCounts, selectDeals, stageChoiceCounts, type QuickView } from "../queries";
 import { lifecycleOf, STAGE_LABEL, stagesIn, type Lifecycle } from "../stages";
 import { useStore } from "../store";
 import type { AccountUser, Deal } from "../types";
 
 const QUICK_VIEWS: { id: QuickView; label: string; hint: string }[] = [
+  { id: "my_tasks", label: "My tasks", hint: "Assigned to you" },
   { id: "work_today", label: "Work today", hint: "Due today or overdue" },
   { id: "our_court", label: "Our court", hint: "Active actions with us" },
   { id: "waiting", label: "Waiting on them", hint: "Active actions with them" },
@@ -24,7 +25,7 @@ const TABS: { id: Lifecycle; label: string }[] = [
 ];
 
 export function DashboardPage() {
-  const { data, today } = useStore();
+  const { data, today, user } = useStore();
   const location = useLocation();
   const navigate = useNavigate();
   const selection = parseDashboard(location.search);
@@ -45,9 +46,11 @@ export function DashboardPage() {
     navigate({ pathname: "/", search: selectionSearch(next) }, { replace: true });
   }
 
-  const counts = overviewCounts(data.deals, today);
-  const stageCounts = stageChoiceCounts(data.deals, selection.tab, selection.view, today);
-  const rows = selectDeals(data, selection, today);
+  const signedInId =
+    data.users.find((account) => user && account.email.toLowerCase() === user.email.toLowerCase())?.id ?? null;
+  const counts = overviewCounts(data.deals, today, signedInId);
+  const stageCounts = stageChoiceCounts(data.deals, selection.tab, selection.view, today, signedInId);
+  const rows = selectDeals(data, selection, today, signedInId);
   const stageOptions = selection.tab === "on_hold" ? [] : stagesIn(selection.tab);
 
   return (
@@ -165,6 +168,14 @@ function SearchIcon() {
 }
 
 function ViewIcon({ id }: { id: QuickView }) {
+  if (id === "my_tasks") {
+    return (
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+        <circle cx="12" cy="8" r="3.2" />
+        <path d="M5 19c1.2-3 3.6-4.5 7-4.5S17.8 16 19 19" />
+      </svg>
+    );
+  }
   if (id === "work_today") {
     return (
       <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -208,7 +219,7 @@ function DealRow({ deal, today, users }: { deal: Deal; today: string; users: Acc
   const due = taskDue(deal);
   const status = deal.nextActionOwner === "us" && due ? dueStatus(due, today) : "none";
   return (
-    <tr>
+    <tr className={inOurCourt(deal) ? "ours" : undefined}>
       <td>
         <Link className="issue-link" to={`/deals/${deal.id}`}>
           {deal.title}

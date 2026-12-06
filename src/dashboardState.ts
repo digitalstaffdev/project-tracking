@@ -4,7 +4,7 @@ import { isStage, lifecycleOf, type Lifecycle } from "./stages";
 export const DASHBOARD_QUERY_KEY = "deal-tracker:dashboard-query";
 
 const TABS: readonly Lifecycle[] = ["active", "on_hold", "closed"];
-const VIEWS: readonly QuickView[] = ["work_today", "our_court", "waiting", "needs_step"];
+const VIEWS: readonly QuickView[] = ["my_tasks", "work_today", "our_court", "waiting", "needs_step"];
 
 export function parseDashboard(search: string): DashboardSelection {
   const params = new URLSearchParams(search.startsWith("?") ? search.slice(1) : search);
