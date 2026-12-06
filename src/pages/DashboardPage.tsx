@@ -3,7 +3,6 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { AppHeader } from "../components/AppHeader";
 import { OwnerBadge, StageBadge, UrgencyBadge } from "../components/Badges";
 import { CreateDealDialog } from "../components/CreateDealDialog";
-import { ReminderPanel } from "../components/ReminderPanel";
 import { dueStatus, formatDateOnly, formatUpdated } from "../dates";
 import { assigneeOf, taskDue } from "../reminders";
 import { parseDashboard, rememberDashboardQuery, selectionSearch } from "../dashboardState";
@@ -66,7 +65,6 @@ export function DashboardPage() {
           <h1>What needs attention</h1>
           <p className="quiet">Active work, who has the ball, and what is due. Work today is also counted in Our court.</p>
         </div>
-        <ReminderPanel />
         <div className="overview" role="group" aria-label="Morning overview">
           {QUICK_VIEWS.map((view) => (
             <button
@@ -127,13 +125,25 @@ export function DashboardPage() {
             {emptyMessage(data.deals.length, selection.query)}
           </p>
         ) : (
-          <ul className="deal-list">
-            {rows.map((deal) => (
-              <li key={deal.id}>
-                <DealRow deal={deal} today={today} users={data.users} />
-              </li>
-            ))}
-          </ul>
+          <div className="issue-scroll">
+            <table className="issue-table">
+              <thead>
+                <tr>
+                  <th>Project</th>
+                  <th>Client</th>
+                  <th>Status</th>
+                  <th>Assignee</th>
+                  <th>Current task</th>
+                  <th>Due</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((deal) => (
+                  <DealRow key={deal.id} deal={deal} today={today} users={data.users} />
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </main>
       {creating ? <CreateDealDialog onClose={() => setCreating(false)} /> : null}
@@ -153,31 +163,43 @@ function DealRow({ deal, today, users }: { deal: Deal; today: string; users: Acc
   const due = taskDue(deal);
   const status = deal.nextActionOwner === "us" && due ? dueStatus(due, today) : "none";
   return (
-    <Link className="deal-link" to={`/deals/${deal.id}`}>
-      <div className="deal-top">
-        <h2>{deal.title}</h2>
+    <tr>
+      <td>
+        <Link className="issue-link" to={`/deals/${deal.id}`}>
+          {deal.title}
+        </Link>
+        {deal.nextTask ? <p className="project-line quiet">Next: {deal.nextTask}</p> : null}
+      </td>
+      <td>{deal.company ?? "—"}</td>
+      <td>
         <StageBadge stage={deal.stage} />
-      </div>
-      {deal.company ? <p className="company">{deal.company}</p> : null}
-      {assignee ? <p className="project-line">Assignee: {assignee.name}</p> : null}
-      {deal.nextTask ? <p className="project-line quiet">Next: {deal.nextTask}</p> : null}
-      {active ? (
-        <div className="deal-meta">
-          {hasNextAction(deal) && deal.nextAction ? <span className="action">{deal.nextAction}</span> : <span className="needs">Needs next step</span>}
-          {deal.nextActionOwner ? <OwnerBadge owner={deal.nextActionOwner} /> : null}
-          {due ? (
-            <>
-              {status === "overdue" || status === "today" ? <UrgencyBadge status={status} /> : null}
-              <time dateTime={due}>{formatDateOnly(due)}</time>
-            </>
-          ) : null}
-          {deal.nextActionOwner === "us" && !due ? <span className="quiet">No due date</span> : null}
-        </div>
-      ) : (
-        <p className="deal-meta quiet">
-          Updated <time dateTime={deal.updatedAt}>{formatUpdated(deal.updatedAt)}</time>
-        </p>
-      )}
-    </Link>
+      </td>
+      <td>{assignee?.name ?? "Unassigned"}</td>
+      <td>
+        {active && hasNextAction(deal) && deal.nextAction ? (
+          <span className="action">{deal.nextAction}</span>
+        ) : active ? (
+          <span className="needs">Needs next step</span>
+        ) : (
+          <span className="quiet">Updated {formatUpdated(deal.updatedAt)}</span>
+        )}
+        {deal.nextActionOwner ? (
+          <>
+            {" "}
+            <OwnerBadge owner={deal.nextActionOwner} />
+          </>
+        ) : null}
+      </td>
+      <td>
+        {due ? (
+          <span className="deal-meta">
+            {status === "overdue" || status === "today" ? <UrgencyBadge status={status} /> : null}
+            <time dateTime={due}>{formatDateOnly(due)}</time>
+          </span>
+        ) : (
+          <span className="quiet">No due date</span>
+        )}
+      </td>
+    </tr>
   );
 }

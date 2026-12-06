@@ -33,7 +33,7 @@ export function ReminderPanel() {
   }
 
   return (
-    <section className="panel reminder-panel" aria-labelledby="reminder-heading">
+    <section className="reminder-menu" aria-labelledby="reminder-heading">
       <h2 id="reminder-heading">Text reminders</h2>
       <p className="quiet">Every other morning, the assignee on an active project gets a text with the current task, the next task, and the due date.</p>
       <ul className="team-list">
