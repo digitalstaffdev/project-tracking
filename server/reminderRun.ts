@@ -1,5 +1,6 @@
-import { reminderIsDue, reminderMessage, reminderTarget } from "../src/reminders.ts";
+import { reminderIsDue, reminderMessage, reminderTarget, taskDue } from "../src/reminders.ts";
 import { stampReminders } from "../src/mutations.ts";
+import type { Deal } from "../src/types.ts";
 import type { TrackerStore } from "./tracker.ts";
 import type { TextMessage } from "./twilio.ts";
 
@@ -16,6 +17,15 @@ export async function runReminders(input: {
 }): Promise<ReminderSummary> {
   const current = await input.tracker.load();
   const due = current.deals.filter((deal) => reminderIsDue(deal, input.now));
+  const groups = new Map<string, Deal[]>();
+  for (const deal of due) {
+    const assigneeId = deal.assigneeId;
+    if (!assigneeId) continue;
+    const list = groups.get(assigneeId) ?? [];
+    list.push(deal);
+    groups.set(assigneeId, list);
+  }
+
   if (!input.sendSms) {
     return {
       configured: false,
@@ -24,19 +34,23 @@ export async function runReminders(input: {
     };
   }
 
-  const sentIds: string[] = [];
   const sent: ReminderSummary["sent"] = [];
   const skipped: ReminderSummary["skipped"] = [];
-  for (const deal of due) {
-    const target = reminderTarget(deal, current.users ?? []);
+  for (const deals of groups.values()) {
+    const ordered = [...deals].sort((left, right) => (taskDue(left) ?? "").localeCompare(taskDue(right) ?? ""));
+    const target = reminderTarget(ordered[0]!, current.users ?? []);
     if (!target.phone || target.reason) {
-      skipped.push({ title: deal.title, reason: target.reason ?? "No mobile number." });
+      for (const deal of ordered) skipped.push({ title: deal.title, reason: target.reason ?? "No mobile number." });
       continue;
     }
-    await input.sendSms({ to: target.phone, body: reminderMessage(deal, target.name) });
-    sentIds.push(deal.id);
-    sent.push({ title: deal.title, to: target.name });
+    try {
+      await input.sendSms({ to: target.phone, body: reminderMessage(ordered, input.now) });
+    } catch {
+      for (const deal of ordered) skipped.push({ title: deal.title, reason: "The text could not be sent." });
+      continue;
+    }
+    await input.tracker.commit((data) => stampReminders(data, ordered.map((deal) => deal.id), input.now));
+    for (const deal of ordered) sent.push({ title: deal.title, to: target.name });
   }
-  if (sentIds.length > 0) await input.tracker.commit((data) => stampReminders(data, sentIds, input.now));
   return { configured: true, sent, skipped };
 }

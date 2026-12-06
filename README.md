@@ -50,4 +50,4 @@ curl -b cookies.txt -H "Content-Type: application/json" -d "{\"title\":\"Manual 
 
 `npm test` does not need Postgres. Set `RUN_DB_TESTS=1` to also run the database check against the local `DATABASE_URL`.
 
-Active projects text the assignee every other morning. The assignee has to be someone who can sign in. The account names are Miljan, Vuk, and Kenny, and everyone who signs in sees the same deals. Set `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, and `TWILIO_FROM_NUMBER` on the API and the reminder job. Save each person's mobile number in the app.
+Each morning the reminder job texts an assignee once, with every active project that is 5, 3, or 1 day from its task due date. After a project is one day overdue, it is included every day. The text names the project, the client, the next step, and the due date. The assignee has to be someone who can sign in. The account names are Miljan, Vuk, and Kenny, and everyone who signs in sees the same deals. Set `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, and `TWILIO_FROM_NUMBER` on the API and the reminder job. Save each person's mobile number in the app.

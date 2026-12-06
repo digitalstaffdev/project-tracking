@@ -3,6 +3,7 @@ import type { FormEvent } from "react";
 import { useStore } from "../store";
 import type { FieldErrors } from "../validation";
 import { FieldError, FormAlert } from "./Dialog";
+import { ThemeButton } from "./ThemeButton";
 
 export function AuthScreen() {
   const { signIn } = useStore();
@@ -32,6 +33,7 @@ export function AuthScreen() {
       <header className="app-header">
         <div className="shell header-inner">
           <span className="brand">Deal Tracker</span>
+          <ThemeButton />
         </div>
       </header>
       <main className="shell">

@@ -5,6 +5,7 @@ import { dashboardReturnPath } from "../dashboardState";
 import { useStore } from "../store";
 import { CreateDealDialog } from "./CreateDealDialog";
 import { ReminderPanel } from "./ReminderPanel";
+import { ThemeButton } from "./ThemeButton";
 
 export function AppHeader({ children }: { children?: ReactNode }) {
   const { user, logout } = useStore();
@@ -45,6 +46,7 @@ export function AppHeader({ children }: { children?: ReactNode }) {
             <PlusIcon /> Add deal
           </button>
           {children}
+          <ThemeButton />
           <div className="settings" ref={rootRef}>
             <button
               className="icon-button"

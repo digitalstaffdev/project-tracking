@@ -65,7 +65,13 @@ export function DashboardPage() {
               type="button"
               className="overview-card"
               aria-pressed={selection.view === view.id}
-              onClick={() => show({ tab: "active", view: view.id, stage: null, query: "" })}
+              onClick={() =>
+                show(
+                  selection.view === view.id
+                    ? { ...selection, tab: "active", view: null }
+                    : { tab: "active", view: view.id, stage: null, query: "" },
+                )
+              }
             >
               <span className={`overview-icon view-${view.id}`} aria-hidden="true"><ViewIcon id={view.id} /></span>
               <span className="overview-copy">
@@ -110,7 +116,7 @@ export function DashboardPage() {
                 key={stage}
                 type="button"
                 aria-pressed={selection.stage === stage}
-                onClick={() => show({ ...selection, stage })}
+                onClick={() => show({ ...selection, stage: selection.stage === stage ? null : stage })}
               >
                 {STAGE_LABEL[stage]} ({stageCounts[stage] ?? 0})
               </button>

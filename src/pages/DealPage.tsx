@@ -198,7 +198,7 @@ function reminderLine(deal: Deal, users: AccountUser[]): string {
   if (!isActiveStage(deal.stage)) return "No texts while this project is inactive.";
   const target = reminderTarget(deal, users);
   if (target.reason) return target.reason;
-  return `${target.name} gets a text every other morning.`;
+  return `${target.name} is texted 5, 3, and 1 day before the due date, then every day once it is overdue.`;
 }
 
 function NotesSection({

@@ -42,7 +42,7 @@ export function ReminderPanel() {
   return (
     <section className="reminder-menu" aria-labelledby="reminder-heading">
       <h2 id="reminder-heading">Text reminders</h2>
-      <p className="quiet">Every other morning, the assignee on an active project gets a text with the current task, the next task, and the due date.</p>
+      <p className="quiet">The assignee gets one text covering every active project that is 5, 3, or 1 day from its due date. Once a project is a day overdue, it stays in that daily text.</p>
       <ul className="team-list">
         {data.users.length === 0 ? <li className="quiet">No sign-in accounts yet.</li> : null}
         {data.users.map((user) => (

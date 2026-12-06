@@ -132,7 +132,7 @@ export function EditDealDialog({ deal, onClose }: { deal: Deal; onClose: () => v
             ))}
           </select>
           <FieldError id={`${responsibleId}-error`} message={errors.assigneeId} />
-          <p className="quiet">Assignees are the people who can sign in. Texts go to that person every other day.</p>
+          <p className="quiet">Assignees are the people who can sign in. Texts go out 5, 3, and 1 day before the due date, then daily once it is overdue.</p>
         </div>
         {isActiveStage(stage) && !reopening ? (
           <>
