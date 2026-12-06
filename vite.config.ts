@@ -5,7 +5,7 @@ import { defineConfig } from "vitest/config";
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), "");
-  const proxyTarget = env.API_PROXY_TARGET.trim();
+  const proxyTarget = (env.API_PROXY_TARGET ?? "").trim();
   const proxy: ProxyOptions = {
     target: proxyTarget,
     changeOrigin: true,
