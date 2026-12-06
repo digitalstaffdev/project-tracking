@@ -18,11 +18,14 @@ export function CreateDealDialog({ onClose }: { onClose: () => void }) {
   const [saveError, setSaveError] = useState<string | null>(null);
   const lock = useRef(false);
 
-  function onSubmit(event: FormEvent) {
+  async function onSubmit(event: FormEvent) {
     event.preventDefault();
     if (lock.current) return;
     lock.current = true;
-    const result = commit((current) => createDeal(current, { title, company }, liveIds()));
+    const result = await commit(
+      (current) => createDeal(current, { title, company }, liveIds()),
+      { method: "POST", path: "/api/deals", body: { title, company } },
+    );
     if (!result.ok) {
       lock.current = false;
       setErrors(result.errors ?? {});

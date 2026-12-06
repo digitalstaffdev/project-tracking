@@ -30,13 +30,17 @@ export function ContactDialog({
   const [saveError, setSaveError] = useState<string | null>(null);
   const lock = useRef(false);
 
-  function onSubmit(event: FormEvent) {
+  async function onSubmit(event: FormEvent) {
     event.preventDefault();
     if (lock.current) return;
     lock.current = true;
     const input = { name, role, email, phone };
-    const result = commit((current) =>
-      contact ? updateContact(current, contact.id, input, liveIds()) : addContact(current, dealId, input, liveIds()),
+    const result = await commit(
+      (current) =>
+        contact ? updateContact(current, contact.id, input, liveIds()) : addContact(current, dealId, input, liveIds()),
+      contact
+        ? { method: "PATCH", path: `/api/contacts/${contact.id}`, body: input }
+        : { method: "POST", path: `/api/deals/${dealId}/contacts`, body: input },
     );
     if (!result.ok) {
       lock.current = false;

@@ -34,17 +34,23 @@ export function EditDealDialog({ deal, onClose }: { deal: Deal; onClose: () => v
   const reopening = isActiveStage(stage) && !isActiveStage(deal.stage);
   const clearsStep = !isActiveStage(stage) && Boolean(deal.nextAction || deal.nextActionOwner || deal.dueDate);
 
-  function onSubmit(event: FormEvent) {
+  async function onSubmit(event: FormEvent) {
     event.preventDefault();
     if (lock.current) return;
     lock.current = true;
-    const result = commit((current) =>
-      updateDealDetails(
-        current,
-        deal.id,
-        { title, company, stage, note, nextAction, nextActionOwner: owner, dueDate },
-        liveIds(),
-      ),
+    const result = await commit(
+      (current) =>
+        updateDealDetails(
+          current,
+          deal.id,
+          { title, company, stage, note, nextAction, nextActionOwner: owner, dueDate },
+          liveIds(),
+        ),
+      {
+        method: "PATCH",
+        path: `/api/deals/${deal.id}`,
+        body: { title, company, stage, note, nextAction, nextActionOwner: owner, dueDate },
+      },
     );
     if (!result.ok) {
       lock.current = false;

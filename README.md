@@ -24,6 +24,28 @@ For development or verification, open `/?sample=1` while the tracker has no save
 
 ## Storage
 
-Deals, contacts, and notes are stored in this browser under the key `deal-tracker:v1`. They survive refresh and reopening the app in the same browser profile and on the same site. Another browser, profile, or device has its own copy. Clearing site data for this origin deletes the deals. There is no account, sync, or login.
+Deals, contacts, and notes are stored in this browser under the key `deal-tracker:v1`. They survive refresh and reopening the app in the same browser profile and on the same site. Another browser, profile, or device has its own copy. Clearing site data for this origin deletes the deals. This browser copy has no login of its own. Accounts and the shared database are described under Backend.
 
 If the saved value cannot be read, the app shows an error and leaves that value in place.
+
+## Backend
+
+Set `VITE_API_URL` to the API address, for example `http://localhost:3001`, and rebuild the site to use that API. Without it, the site keeps its own copy in this browser.
+
+The API stores one shared set of deals in Postgres. Anyone with an account sees the same deals. Registration stays open unless `ALLOW_REGISTRATION` is `false`.
+
+```bash
+docker compose up -d
+copy .env.example .env
+npm run migrate
+npm run dev:api
+```
+
+Postgres is published on port 5433 so it does not collide with another database already using 5432. The API listens on http://localhost:3001. Create an account, then save a deal:
+
+```bash
+curl -c cookies.txt -H "Content-Type: application/json" -d "{\"email\":\"ada@example.com\",\"password\":\"correct horse\"}" http://localhost:3001/api/auth/register
+curl -b cookies.txt -H "Content-Type: application/json" -d "{\"title\":\"Manual pilot\",\"company\":\"Northwind\"}" http://localhost:3001/api/deals
+```
+
+`npm test` does not need Postgres. Set `RUN_DB_TESTS=1` to also run the database check against the local `DATABASE_URL`.

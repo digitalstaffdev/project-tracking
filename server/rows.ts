@@ -1,0 +1,88 @@
+import { isStage } from "../src/stages.ts";
+import type { Contact, Deal, Note, Owner } from "../src/types.ts";
+
+export type DealRow = {
+  id: string;
+  title: string;
+  company: string | null;
+  stage: string;
+  next_action: string | null;
+  next_action_owner: string | null;
+  due_date: Date | string | null;
+  created_at: Date | string;
+  updated_at: Date | string;
+};
+
+export type ContactRow = {
+  id: string;
+  deal_id: string;
+  name: string;
+  role: string | null;
+  email: string | null;
+  phone: string | null;
+};
+
+export type NoteRow = {
+  id: string;
+  deal_id: string;
+  body: string;
+  created_at: Date | string;
+};
+
+/** Keep a Postgres DATE on its calendar day. node-pg otherwise returns UTC midnight. */
+export function dateOnly(value: Date | string | null): string | null {
+  if (value === null) return null;
+  if (typeof value === "string") return value.slice(0, 10);
+  const year = value.getUTCFullYear();
+  const month = String(value.getUTCMonth() + 1).padStart(2, "0");
+  const day = String(value.getUTCDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+export function instant(value: Date | string): string {
+  if (value instanceof Date) return value.toISOString();
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) return value;
+  return parsed.toISOString();
+}
+
+function owner(value: string | null): Owner | null {
+  if (value === null) return null;
+  if (value === "us" || value === "them") return value;
+  throw new Error(`Unexpected next-action owner: ${value}`);
+}
+
+export function mapDeal(row: DealRow): Deal {
+  if (!isStage(row.stage)) throw new Error(`Unexpected stage: ${row.stage}`);
+  return {
+    id: row.id,
+    title: row.title,
+    company: row.company,
+    stage: row.stage,
+    nextAction: row.next_action,
+    nextActionOwner: owner(row.next_action_owner),
+    dueDate: dateOnly(row.due_date),
+    createdAt: instant(row.created_at),
+    updatedAt: instant(row.updated_at),
+  };
+}
+
+export function mapContact(row: ContactRow): Contact {
+  return {
+    id: row.id,
+    dealId: row.deal_id,
+    name: row.name,
+    role: row.role,
+    email: row.email,
+    phone: row.phone,
+  };
+}
+
+export function mapNote(row: NoteRow): Note {
+  return {
+    id: row.id,
+    dealId: row.deal_id,
+    body: row.body,
+    createdAt: instant(row.created_at),
+  };
+}

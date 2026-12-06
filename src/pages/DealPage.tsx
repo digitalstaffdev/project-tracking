@@ -176,9 +176,13 @@ function NotesSection({
   const [errors, setErrors] = useState<FieldErrors>({});
   const [saveError, setSaveError] = useState<string | null>(null);
 
-  function onSubmit(event: FormEvent) {
+  async function onSubmit(event: FormEvent) {
     event.preventDefault();
-    const result = commit((current) => addNote(current, dealId, body, liveIds()));
+    const result = await commit((current) => addNote(current, dealId, body, liveIds()), {
+      method: "POST",
+      path: `/api/deals/${dealId}/notes`,
+      body: { body },
+    });
     if (!result.ok) {
       setErrors(result.errors ?? {});
       setSaveError(result.message ?? null);
@@ -240,8 +244,11 @@ function RemoveContactDialog({
 }) {
   const [saveError, setSaveError] = useState<string | null>(null);
 
-  function remove() {
-    const result = commit((current) => removeContact(current, contact.id, liveIds()));
+  async function remove() {
+    const result = await commit((current) => removeContact(current, contact.id, liveIds()), {
+      method: "DELETE",
+      path: `/api/contacts/${contact.id}`,
+    });
     if (!result.ok) {
       setSaveError(result.message ?? result.errors?.form ?? "Could not remove that contact.");
       return;

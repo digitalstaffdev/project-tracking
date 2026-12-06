@@ -21,10 +21,14 @@ export function NextMoveDialog({ deal, onClose }: { deal: Deal; onClose: () => v
   const [saveError, setSaveError] = useState<string | null>(null);
   const lock = useRef(false);
 
-  function save(input: { nextAction: string; nextActionOwner: "" | Owner; dueDate: string }) {
+  async function save(input: { nextAction: string; nextActionOwner: "" | Owner; dueDate: string }) {
     if (lock.current) return;
     lock.current = true;
-    const result = commit((current) => updateNextMove(current, deal.id, input, liveIds()));
+    const result = await commit((current) => updateNextMove(current, deal.id, input, liveIds()), {
+      method: "PUT",
+      path: `/api/deals/${deal.id}/next-move`,
+      body: input,
+    });
     if (!result.ok) {
       lock.current = false;
       setErrors(result.errors ?? {});
