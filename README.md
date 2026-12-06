@@ -44,10 +44,10 @@ npm run dev:api
 Postgres is published on port 5433 so it does not collide with another database already using 5432. The API listens on http://localhost:3001. Create an account, then save a deal:
 
 ```bash
-curl -c cookies.txt -H "Content-Type: application/json" -d "{\"email\":\"ada@example.com\",\"password\":\"correct horse\"}" http://localhost:3001/api/auth/register
+curl -c cookies.txt -H "Content-Type: application/json" -d "{\"name\":\"Kenny\",\"email\":\"kenny@example.com\",\"password\":\"correct horse\"}" http://localhost:3001/api/auth/register
 curl -b cookies.txt -H "Content-Type: application/json" -d "{\"title\":\"Manual pilot\",\"company\":\"Northwind\"}" http://localhost:3001/api/deals
 ```
 
 `npm test` does not need Postgres. Set `RUN_DB_TESTS=1` to also run the database check against the local `DATABASE_URL`.
 
-Active projects text the responsible person every other morning. Set `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, and `TWILIO_FROM_NUMBER` on the API and the reminder job. Save each teammate's mobile number in the app. If the responsible person is `Client`, the text goes to that project's contact number.
+Active projects text the assignee every other morning. The assignee has to be someone who can sign in. The account names are Miljan, Vuk, and Kenny, and everyone who signs in sees the same deals. Set `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, and `TWILIO_FROM_NUMBER` on the API and the reminder job. Save each person's mobile number in the app.

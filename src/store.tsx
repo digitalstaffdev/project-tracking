@@ -21,7 +21,7 @@ type StoreValue = {
   notice: string | null;
   user: Account | null;
   commit: (mutate: (current: Dataset) => MutationResult, remote?: RemoteWrite) => CommitResult | Promise<CommitResult>;
-  signIn: (mode: "login" | "register", email: string, password: string) => Promise<CommitResult>;
+  signIn: (mode: "login" | "register", email: string, password: string, name?: string) => Promise<CommitResult>;
   logout: () => Promise<void>;
 };
 
@@ -129,11 +129,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   );
 
   const signIn = useCallback(
-    async (mode: "login" | "register", email: string, password: string): Promise<CommitResult> => {
+    async (mode: "login" | "register", email: string, password: string, name?: string): Promise<CommitResult> => {
       try {
         const response = await api(mode === "register" ? "/api/auth/register" : "/api/auth/login", {
           method: "POST",
-          body: JSON.stringify({ email, password }),
+          body: JSON.stringify(mode === "register" ? { name, email, password } : { email, password }),
         });
         const payload = await readApi(response);
         if (!response.ok || !payload.user?.email) {

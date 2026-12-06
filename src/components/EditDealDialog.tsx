@@ -8,7 +8,7 @@ import type { FieldErrors } from "../validation";
 import { Dialog, FieldError, FormAlert } from "./Dialog";
 
 export function EditDealDialog({ deal, onClose }: { deal: Deal; onClose: () => void }) {
-  const { commit } = useStore();
+  const { data, commit } = useStore();
   const titleId = useId();
   const companyId = useId();
   const stageId = useId();
@@ -31,7 +31,7 @@ export function EditDealDialog({ deal, onClose }: { deal: Deal; onClose: () => v
   const [description, setDescription] = useState(deal.description ?? "");
   const [startDate, setStartDate] = useState(deal.startDate ?? "");
   const [projectDueDate, setProjectDueDate] = useState(deal.projectDueDate ?? "");
-  const [responsibleName, setResponsibleName] = useState(deal.responsibleName ?? "");
+  const [assigneeId, setAssigneeId] = useState(deal.assigneeId ?? "");
   const [currentTask, setCurrentTask] = useState(deal.nextAction ?? "");
   const [nextTask, setNextTask] = useState(deal.nextTask ?? "");
   const [taskDueDate, setTaskDueDate] = useState(deal.taskDueDate ?? deal.dueDate ?? "");
@@ -64,7 +64,7 @@ export function EditDealDialog({ deal, onClose }: { deal: Deal; onClose: () => v
       description,
       startDate,
       projectDueDate,
-      responsibleName,
+      assigneeId,
       nextTask,
       ...(stayingActive ? { currentTask, taskDueDate } : {}),
     };
@@ -117,9 +117,22 @@ export function EditDealDialog({ deal, onClose }: { deal: Deal; onClose: () => v
           <FieldError id={`${projectDueId}-error`} message={errors.projectDueDate} />
         </div>
         <div className="field">
-          <label htmlFor={responsibleId}>Responsible person</label>
-          <input id={responsibleId} value={responsibleName} placeholder="Kenny or Client" onChange={(event) => setResponsibleName(event.target.value)} />
-          <p className="quiet">Use Client when the point of contact owns the current task. Texts go out every other day.</p>
+          <label htmlFor={responsibleId}>Assignee</label>
+          <select
+            id={responsibleId}
+            value={assigneeId}
+            aria-invalid={Boolean(errors.assigneeId)}
+            onChange={(event) => setAssigneeId(event.target.value)}
+          >
+            <option value="">Unassigned</option>
+            {data.users.map((user) => (
+              <option key={user.id} value={user.id}>
+                {user.name}
+              </option>
+            ))}
+          </select>
+          <FieldError id={`${responsibleId}-error`} message={errors.assigneeId} />
+          <p className="quiet">Assignees are the people who can sign in. Texts go to that person every other day.</p>
         </div>
         {isActiveStage(stage) && !reopening ? (
           <>

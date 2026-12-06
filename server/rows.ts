@@ -14,6 +14,7 @@ export type DealRow = {
   project_due_date: Date | string | null;
   next_task: string | null;
   responsible_name: string | null;
+  assignee_id: string | null;
   task_due_date: Date | string | null;
   last_reminder_at: Date | string | null;
   created_at: Date | string;
@@ -81,6 +82,7 @@ export function mapDeal(row: DealRow): Deal {
     projectDueDate: dateOnly(row.project_due_date),
     nextTask: row.next_task,
     responsibleName: row.responsible_name,
+    assigneeId: row.assignee_id,
     taskDueDate: dateOnly(row.task_due_date),
     lastReminderAt: row.last_reminder_at ? instant(row.last_reminder_at) : null,
     createdAt: instant(row.created_at),

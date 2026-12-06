@@ -6,10 +6,13 @@ import { FieldError, FormAlert } from "./Dialog";
 
 export function AuthScreen() {
   const { signIn } = useStore();
+  const nameId = useId();
   const emailId = useId();
   const passwordId = useId();
+  const nameErrorId = useId();
   const emailErrorId = useId();
   const [mode, setMode] = useState<"login" | "register">("register");
+  const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [errors, setErrors] = useState<FieldErrors>({});
@@ -19,7 +22,7 @@ export function AuthScreen() {
     event.preventDefault();
     if (pending) return;
     setPending(true);
-    const result = await signIn(mode, email, password);
+    const result = await signIn(mode, email, password, name);
     setPending(false);
     if (!result.ok) setErrors(result.errors ?? { form: result.message ?? "Could not sign in." });
   }
@@ -33,16 +36,31 @@ export function AuthScreen() {
       </header>
       <main className="shell">
         <h1>{mode === "register" ? "Create an account" : "Sign in"}</h1>
-        <p className="quiet">Everyone who signs in sees the same deals.</p>
+        <p className="quiet">Everyone who signs in sees the same deals. Accounts are Miljan, Vuk, and Kenny.</p>
         <form className="form auth-form" onSubmit={onSubmit}>
           <FormAlert message={errors.form} />
+          {mode === "register" ? (
+            <div className="field">
+              <label htmlFor={nameId}>Name</label>
+              <input
+                id={nameId}
+                autoComplete="name"
+                autoFocus
+                value={name}
+                aria-invalid={Boolean(errors.name)}
+                aria-describedby={errors.name ? nameErrorId : undefined}
+                onChange={(event) => setName(event.target.value)}
+              />
+              <FieldError id={nameErrorId} message={errors.name} />
+            </div>
+          ) : null}
           <div className="field">
             <label htmlFor={emailId}>Email</label>
             <input
               id={emailId}
               type="email"
               autoComplete="email"
-              autoFocus
+              autoFocus={mode === "login"}
               value={email}
               aria-invalid={Boolean(errors.email)}
               aria-describedby={errors.email ? emailErrorId : undefined}

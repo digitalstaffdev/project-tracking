@@ -20,6 +20,7 @@ export type FieldErrors = {
   projectDueDate?: string;
   nextTask?: string;
   responsibleName?: string;
+  assigneeId?: string;
   taskDueDate?: string;
 };
 

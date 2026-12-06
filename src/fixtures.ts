@@ -154,11 +154,13 @@ export function buildSampleDataset(today: string): Dataset {
       projectDueDate: null,
       nextTask: null,
       responsibleName: null,
+      assigneeId: null,
       taskDueDate: null,
       lastReminderAt: null,
       ...deal,
     })) as Deal[],
     teamMembers: [],
+    users: [],
     contacts: [
       {
         id: "20000000-0000-4000-8000-000000000001",

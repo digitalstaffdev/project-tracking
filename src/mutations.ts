@@ -1,6 +1,6 @@
 import { isActiveStage, isStage, type Stage } from "./stages";
 import type { Dataset, Deal, Owner } from "./types";
-import { isClientName, toE164 } from "./reminders";
+import { toE164 } from "./reminders";
 import { blankToNull, parseOptionalDate, parseEmail, parseNextMove, type FieldErrors, type NextMoveInput } from "./validation";
 
 export type IdSource = {
@@ -31,7 +31,7 @@ export type DealDetailsInput = {
   startDate?: string;
   projectDueDate?: string;
   nextTask?: string;
-  responsibleName?: string;
+  assigneeId?: string;
   currentTask?: string;
   taskDueDate?: string;
 };
@@ -66,6 +66,7 @@ export function createDeal(
     projectDueDate: null,
     nextTask: null,
     responsibleName: null,
+    assigneeId: null,
     taskDueDate: null,
     lastReminderAt: null,
     createdAt: now,
@@ -85,9 +86,11 @@ export function updateDealDetails(data: Dataset, dealId: string, input: DealDeta
   if (errors.title || errors.stage || !isStage(input.stage)) return { ok: false, errors };
 
   const stage: Stage = input.stage;
+  const assignee = resolveAssignee(data, deal, input);
+  if (!assignee.ok) return assignee;
   const move = nextMoveAfterStageChange(deal, stage, input);
   if (!move.ok) return move;
-  const project = projectFields(deal, stage, input, move.value);
+  const project = projectFields(deal, stage, input, move.value, assignee.value);
   if (!project.ok) return project;
 
   const now = ids.now();
@@ -110,6 +113,7 @@ export function updateDealDetails(data: Dataset, dealId: string, input: DealDeta
     projectDueDate: project.value.projectDueDate,
     nextTask: project.value.nextTask,
     responsibleName: project.value.responsibleName,
+    assigneeId: project.value.assigneeId,
     taskDueDate: project.value.taskDueDate,
     updatedAt: now,
   };
@@ -120,12 +124,28 @@ function keptText(value: string | undefined, current: string | null): string | n
   return value === undefined ? current : blankToNull(value);
 }
 
+function resolveAssignee(
+  data: Dataset,
+  deal: Deal,
+  input: DealDetailsInput,
+): { ok: true; value: { assigneeId: string | null; responsibleName: string | null } } | { ok: false; errors: FieldErrors } {
+  if (input.assigneeId === undefined) {
+    return { ok: true, value: { assigneeId: deal.assigneeId ?? null, responsibleName: deal.responsibleName ?? null } };
+  }
+  const raw = input.assigneeId.trim();
+  if (!raw) return { ok: true, value: { assigneeId: null, responsibleName: null } };
+  const user = (data.users ?? []).find((item) => item.id === raw);
+  if (!user) return { ok: false, errors: { assigneeId: "Choose someone who can sign in." } };
+  return { ok: true, value: { assigneeId: user.id, responsibleName: user.name } };
+}
+
 function projectFields(
   deal: Deal,
   stage: Stage,
   input: DealDetailsInput,
   move: { nextAction: string | null; nextActionOwner: Owner | null; dueDate: string | null },
-): { ok: true; value: Pick<Deal, "nextAction" | "nextActionOwner" | "dueDate" | "description" | "startDate" | "projectDueDate" | "nextTask" | "responsibleName" | "taskDueDate"> } | { ok: false; errors: FieldErrors } {
+  assignee: { assigneeId: string | null; responsibleName: string | null },
+): { ok: true; value: Pick<Deal, "nextAction" | "nextActionOwner" | "dueDate" | "description" | "startDate" | "projectDueDate" | "nextTask" | "responsibleName" | "assigneeId" | "taskDueDate"> } | { ok: false; errors: FieldErrors } {
   const errors: FieldErrors = {};
   const start = input.startDate === undefined ? { ok: true as const, value: deal.startDate ?? null } : parseOptionalDate(input.startDate);
   const projectDue = input.projectDueDate === undefined ? { ok: true as const, value: deal.projectDueDate ?? null } : parseOptionalDate(input.projectDueDate);
@@ -140,7 +160,6 @@ function projectFields(
   let nextActionOwner = move.nextActionOwner;
   let dueDate = move.dueDate;
   let taskDueDate = active ? taskDue.value : null;
-  const responsibleName = keptText(input.responsibleName, deal.responsibleName ?? null);
   const nextTask = active ? keptText(input.nextTask, deal.nextTask ?? null) : null;
 
   if (active && isActiveStage(deal.stage) && input.currentTask !== undefined) {
@@ -150,11 +169,6 @@ function projectFields(
       nextActionOwner = null;
       dueDate = null;
       taskDueDate = null;
-    } else if (isClientName(responsibleName)) {
-      nextAction = current;
-      nextActionOwner = "them";
-      dueDate = null;
-      taskDueDate = taskDue.value;
     } else {
       nextAction = current;
       nextActionOwner = "us";
@@ -175,7 +189,8 @@ function projectFields(
       startDate: start.value,
       projectDueDate: projectDue.value,
       nextTask,
-      responsibleName,
+      responsibleName: assignee.responsibleName,
+      assigneeId: assignee.assigneeId,
       taskDueDate,
     },
   };
@@ -307,6 +322,18 @@ export function removeContact(data: Dataset, contactId: string, ids: IdSource): 
       ...replaceDeal(data, { ...deal, updatedAt: ids.now() }),
       contacts: data.contacts.filter((item) => item.id !== contactId),
     },
+  };
+}
+
+export function saveUserPhone(data: Dataset, userId: string, phone: string): MutationResult {
+  const user = data.users.find((item) => item.id === userId);
+  if (!user) return { ok: false, errors: { form: "That person does not have a login." } };
+  const trimmed = phone.trim();
+  const next = trimmed ? toE164(trimmed) : null;
+  if (trimmed && !next) return { ok: false, errors: { phone: "Enter a mobile number with an area code." } };
+  return {
+    ok: true,
+    data: { ...data, users: data.users.map((item) => (item.id === userId ? { ...item, phone: next } : item)) },
   };
 }
 

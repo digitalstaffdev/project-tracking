@@ -5,12 +5,12 @@ import { OwnerBadge, StageBadge, UrgencyBadge } from "../components/Badges";
 import { CreateDealDialog } from "../components/CreateDealDialog";
 import { ReminderPanel } from "../components/ReminderPanel";
 import { dueStatus, formatDateOnly, formatUpdated } from "../dates";
-import { taskDue } from "../reminders";
+import { assigneeOf, taskDue } from "../reminders";
 import { parseDashboard, rememberDashboardQuery, selectionSearch } from "../dashboardState";
 import { hasNextAction, overviewCounts, selectDeals, stageChoiceCounts, type QuickView } from "../queries";
 import { lifecycleOf, STAGE_LABEL, stagesIn, type Lifecycle } from "../stages";
 import { useStore } from "../store";
-import type { Deal } from "../types";
+import type { AccountUser, Deal } from "../types";
 
 const QUICK_VIEWS: { id: QuickView; label: string; hint: string }[] = [
   { id: "work_today", label: "Work today", hint: "Ours, due today or overdue" },
@@ -130,7 +130,7 @@ export function DashboardPage() {
           <ul className="deal-list">
             {rows.map((deal) => (
               <li key={deal.id}>
-                <DealRow deal={deal} today={today} />
+                <DealRow deal={deal} today={today} users={data.users} />
               </li>
             ))}
           </ul>
@@ -147,8 +147,9 @@ function emptyMessage(total: number, query: string): string {
   return "No deals in this view.";
 }
 
-function DealRow({ deal, today }: { deal: Deal; today: string }) {
+function DealRow({ deal, today, users }: { deal: Deal; today: string; users: AccountUser[] }) {
   const active = lifecycleOf(deal.stage) === "active";
+  const assignee = assigneeOf(deal, users);
   const due = taskDue(deal);
   const status = deal.nextActionOwner === "us" && due ? dueStatus(due, today) : "none";
   return (
@@ -158,7 +159,7 @@ function DealRow({ deal, today }: { deal: Deal; today: string }) {
         <StageBadge stage={deal.stage} />
       </div>
       {deal.company ? <p className="company">{deal.company}</p> : null}
-      {deal.responsibleName ? <p className="project-line">Responsible: {deal.responsibleName}</p> : null}
+      {assignee ? <p className="project-line">Assignee: {assignee.name}</p> : null}
       {deal.nextTask ? <p className="project-line quiet">Next: {deal.nextTask}</p> : null}
       {active ? (
         <div className="deal-meta">

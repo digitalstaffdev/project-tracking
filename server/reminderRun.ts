@@ -28,7 +28,7 @@ export async function runReminders(input: {
   const sent: ReminderSummary["sent"] = [];
   const skipped: ReminderSummary["skipped"] = [];
   for (const deal of due) {
-    const target = reminderTarget(deal, current.contacts, current.teamMembers);
+    const target = reminderTarget(deal, current.users ?? []);
     if (!target.phone || target.reason) {
       skipped.push({ title: deal.title, reason: target.reason ?? "No mobile number." });
       continue;

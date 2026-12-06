@@ -15,10 +15,18 @@ export type Deal = {
   projectDueDate: string | null;
   nextTask: string | null;
   responsibleName: string | null;
+  assigneeId: string | null;
   taskDueDate: string | null;
   lastReminderAt: string | null;
   createdAt: string;
   updatedAt: string;
+};
+
+export type AccountUser = {
+  id: string;
+  name: string;
+  email: string;
+  phone: string | null;
 };
 
 export type TeamMember = {
@@ -50,4 +58,5 @@ export type Dataset = {
   contacts: Contact[];
   notes: Note[];
   teamMembers: TeamMember[];
+  users: AccountUser[];
 };

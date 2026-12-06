@@ -12,8 +12,10 @@ import {
   type ContactInput,
   type DealDetailsInput,
 } from "../src/mutations.ts";
+import { toE164 } from "../src/reminders.ts";
 import { parseEmail } from "../src/validation.ts";
 import type { NextMoveInput } from "../src/validation.ts";
+import { canonicalLoginName, withAccounts } from "./accounts.ts";
 import { hashPassword, hashToken, newToken, verifyPassword, type AuthStore, type SessionUser } from "./auth.ts";
 import { runReminders } from "./reminderRun.ts";
 import type { TextMessage } from "./twilio.ts";
@@ -45,7 +47,8 @@ type RequestCtx = {
   body: Record<string, unknown>;
 };
 
-export function createApp(deps: AppDeps): (request: Request) => Promise<Response> {
+export function createApp(input: AppDeps): (request: Request) => Promise<Response> {
+  const deps: AppDeps = { ...input, tracker: withAccounts(input.tracker, input.auth) };
   const routes: Route[] = [
     { method: "GET", path: "/api/health", auth: false, handle: () => json(200, { ok: true }) },
     { method: "POST", path: "/api/auth/register", auth: false, handle: (ctx) => register(deps, ctx) },
@@ -61,6 +64,7 @@ export function createApp(deps: AppDeps): (request: Request) => Promise<Response
     { method: "DELETE", path: "/api/contacts/:id", auth: true, handle: (ctx) => deleteContact(deps, ctx) },
     { method: "POST", path: "/api/deals/:id/notes", auth: true, handle: (ctx) => createNote(deps, ctx) },
     { method: "POST", path: "/api/team", auth: true, handle: (ctx) => saveTeam(deps, ctx) },
+    { method: "PATCH", path: "/api/users/:id", auth: true, handle: (ctx) => savePhone(deps, ctx) },
     { method: "POST", path: "/api/reminders/run", auth: true, handle: () => reminders(deps) },
   ];
 
@@ -93,7 +97,9 @@ export function createApp(deps: AppDeps): (request: Request) => Promise<Response
 
 async function register(deps: AppDeps, ctx: RequestCtx): Promise<Response> {
   const email = normalizeEmail(ctx.body.email);
+  const name = canonicalLoginName(ctx.body.name);
   const password = typeof ctx.body.password === "string" ? ctx.body.password : "";
+  if (!name) return json(400, { errors: { name: "Use the name Miljan, Vuk, or Kenny." } });
   if (!email.ok) return json(400, { errors: { email: email.message } });
   if (password.length < 8 || password.length > 200) {
     return json(400, { errors: { form: "Use a password of at least 8 characters." } });
@@ -103,9 +109,11 @@ async function register(deps: AppDeps, ctx: RequestCtx): Promise<Response> {
   const created = await deps.auth.createUser({
     id: randomUUID(),
     email: email.email,
+    name,
     passwordHash: await hashPassword(password),
     createdAt: deps.now(),
   });
+  if (created === "name") return json(400, { errors: { name: "An account with that name already exists." } });
   if (created === "exists") return json(400, { errors: { email: "An account with that email already exists." } });
   return signedIn(deps, email.email, 201);
 }
@@ -150,7 +158,7 @@ async function editDeal(deps: AppDeps, ctx: RequestCtx): Promise<Response> {
     startDate: optionalText(ctx.body, "startDate"),
     projectDueDate: optionalText(ctx.body, "projectDueDate"),
     nextTask: optionalText(ctx.body, "nextTask"),
-    responsibleName: optionalText(ctx.body, "responsibleName"),
+    assigneeId: optionalText(ctx.body, "assigneeId"),
     currentTask: optionalText(ctx.body, "currentTask"),
     taskDueDate: optionalText(ctx.body, "taskDueDate"),
   };
@@ -181,6 +189,15 @@ async function editContact(deps: AppDeps, ctx: RequestCtx): Promise<Response> {
 async function deleteContact(deps: AppDeps, ctx: RequestCtx): Promise<Response> {
   const id = ctx.params.id ?? "";
   return commit(deps, (current) => removeContact(current, id, liveIds()));
+}
+
+async function savePhone(deps: AppDeps, ctx: RequestCtx): Promise<Response> {
+  const raw = text(ctx.body.phone);
+  const phone = raw.trim() ? toE164(raw) : null;
+  if (raw.trim() && !phone) return json(400, { errors: { phone: "Enter a mobile number with an area code." } });
+  const updated = await deps.auth.updatePhone(ctx.params.id ?? "", phone);
+  if (!updated) return json(400, { errors: { form: "That person does not have a login." } });
+  return dataset(deps);
 }
 
 async function saveTeam(deps: AppDeps, ctx: RequestCtx): Promise<Response> {

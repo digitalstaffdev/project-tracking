@@ -1,6 +1,7 @@
 import process from "node:process";
 import { loadEnvFile } from "./env.ts";
 import { migrate } from "./migrate.ts";
+import { withAccounts } from "./accounts.ts";
 import { configurePg, createPool, createPostgresStores } from "./postgres.ts";
 import { runReminders } from "./reminderRun.ts";
 import { twilioSender } from "./twilio.ts";
@@ -19,7 +20,7 @@ try {
   await migrate(pool);
   const stores = createPostgresStores(pool);
   const summary = await runReminders({
-    tracker: stores.tracker,
+    tracker: withAccounts(stores.tracker, stores.auth),
     now: new Date().toISOString(),
     sendSms: twilioSender(process.env),
   });

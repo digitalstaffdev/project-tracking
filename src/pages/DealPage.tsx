@@ -9,12 +9,12 @@ import { EditDealDialog } from "../components/EditDealDialog";
 import { NextMoveDialog } from "../components/NextMoveDialog";
 import { dashboardReturnPath } from "../dashboardState";
 import { dueStatus, formatDateOnly, formatTimestamp } from "../dates";
-import { reminderTarget, taskDue } from "../reminders";
+import { assigneeOf, reminderTarget, taskDue } from "../reminders";
 import { addNote, liveIds, removeContact } from "../mutations";
 import { contactsForDeal, hasNextAction, notesForDeal } from "../queries";
 import { isActiveStage, STAGE_LABEL } from "../stages";
 import { useStore } from "../store";
-import type { Contact, Deal, TeamMember } from "../types";
+import type { AccountUser, Contact, Deal } from "../types";
 import type { FieldErrors } from "../validation";
 
 export function DealPage() {
@@ -69,12 +69,12 @@ export function DealPage() {
             <dd>{deal.startDate ? <time dateTime={deal.startDate}>{formatDateOnly(deal.startDate)}</time> : "Not set"}</dd>
             <dt>Project due</dt>
             <dd>{deal.projectDueDate ? <time dateTime={deal.projectDueDate}>{formatDateOnly(deal.projectDueDate)}</time> : "Not set"}</dd>
-            <dt>Responsible</dt>
-            <dd>{deal.responsibleName ?? "Not set"}</dd>
+            <dt>Assignee</dt>
+            <dd>{assigneeOf(deal, data.users)?.name ?? "Unassigned"}</dd>
             <dt>Next task</dt>
             <dd>{deal.nextTask ?? "Not set"}</dd>
             <dt>Text reminder</dt>
-            <dd>{reminderLine(deal, contacts, data.teamMembers)}</dd>
+            <dd>{reminderLine(deal, data.users)}</dd>
           </dl>
           <button type="button" onClick={() => setEditing(true)}>
             Edit details
@@ -173,9 +173,9 @@ export function DealPage() {
   );
 }
 
-function reminderLine(deal: Deal, contacts: Contact[], team: TeamMember[]): string {
+function reminderLine(deal: Deal, users: AccountUser[]): string {
   if (!isActiveStage(deal.stage)) return "No texts while this project is inactive.";
-  const target = reminderTarget(deal, contacts, team);
+  const target = reminderTarget(deal, users);
   if (target.reason) return target.reason;
   const last = deal.lastReminderAt ? ` Last text ${formatTimestamp(deal.lastReminderAt)}.` : " No text sent yet.";
   return `Every other morning to ${target.name}.${last}`;

@@ -1,11 +1,14 @@
 import { isActiveStage } from "./stages";
-import type { Contact, Deal, TeamMember } from "./types";
+import type { AccountUser, Deal } from "./types";
 
 export const REMINDER_TIME_ZONE = "America/Chicago";
 export const REMINDER_INTERVAL_DAYS = 2;
 
-export function isClientName(name: string | null | undefined): boolean {
-  return name?.trim().toLowerCase() === "client";
+export function assigneeOf(deal: Deal, users: AccountUser[]): AccountUser | null {
+  if (deal.assigneeId) return users.find((user) => user.id === deal.assigneeId) ?? null;
+  const name = deal.responsibleName?.trim().toLowerCase();
+  if (!name) return null;
+  return users.find((user) => user.name.toLowerCase() === name) ?? null;
 }
 
 export function taskDue(deal: Deal): string | null {
@@ -38,7 +41,7 @@ export function daysBetween(earlier: string, later: string): number {
 
 export function reminderIsDue(deal: Deal, nowIso: string, timeZone = REMINDER_TIME_ZONE): boolean {
   if (!isActiveStage(deal.stage)) return false;
-  if (!deal.responsibleName && !deal.nextActionOwner) return false;
+  if (!deal.assigneeId) return false;
   if (!deal.lastReminderAt) return true;
   const last = calendarDay(deal.lastReminderAt, timeZone);
   const today = calendarDay(nowIso, timeZone);
@@ -51,25 +54,12 @@ export type ReminderTarget = {
   reason: string | null;
 };
 
-export function reminderTarget(deal: Deal, contacts: Contact[], team: TeamMember[]): ReminderTarget {
-  const responsible = deal.responsibleName?.trim() || (deal.nextActionOwner === "them" ? "Client" : "");
-  if (!responsible) return { name: "Someone", phone: null, reason: "No responsible person is set." };
-  if (isClientName(responsible) || (!deal.responsibleName && deal.nextActionOwner === "them")) {
-    const contact = contacts.find((item) => item.dealId === deal.id && toE164(item.phone));
-    if (!contact) {
-      return { name: contactName(contacts, deal.id) ?? "the client", phone: null, reason: "The client has no mobile number." };
-    }
-    return { name: contact.name, phone: toE164(contact.phone), reason: null };
-  }
-  const member = team.find((item) => item.name.trim().toLowerCase() === responsible.toLowerCase());
-  if (!member) return { name: responsible, phone: null, reason: `Add a mobile number for ${responsible}.` };
-  const phone = toE164(member.phone);
-  if (!phone) return { name: member.name, phone: null, reason: `Add a mobile number for ${member.name}.` };
-  return { name: member.name, phone, reason: null };
-}
-
-function contactName(contacts: Contact[], dealId: string): string | null {
-  return contacts.find((item) => item.dealId === dealId)?.name ?? null;
+export function reminderTarget(deal: Deal, users: AccountUser[]): ReminderTarget {
+  const assignee = assigneeOf(deal, users);
+  if (!assignee) return { name: "Someone", phone: null, reason: "No assignee is set." };
+  const phone = toE164(assignee.phone);
+  if (!phone) return { name: assignee.name, phone: null, reason: `Add a mobile number for ${assignee.name}.` };
+  return { name: assignee.name, phone, reason: null };
 }
 
 export function reminderMessage(deal: Deal, recipient: string): string {

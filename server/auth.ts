@@ -1,5 +1,6 @@
 import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
+import type { AccountUser } from "../src/types.ts";
 
 const scryptAsync = promisify(scrypt);
 const KEY_LENGTH = 32;
@@ -10,8 +11,16 @@ export type SessionUser = {
 };
 
 export type AuthStore = {
-  createUser(input: { id: string; email: string; passwordHash: string; createdAt: string }): Promise<"created" | "exists">;
+  createUser(input: {
+    id: string;
+    email: string;
+    name: string;
+    passwordHash: string;
+    createdAt: string;
+  }): Promise<"created" | "exists" | "name">;
   findUserByEmail(email: string): Promise<{ id: string; email: string; passwordHash: string } | null>;
+  listUsers(): Promise<AccountUser[]>;
+  updatePhone(id: string, phone: string | null): Promise<boolean>;
   createSession(input: { id: string; userId: string; tokenHash: string; expiresAt: string }): Promise<void>;
   findSession(tokenHash: string, now: string): Promise<SessionUser | null>;
   deleteSession(tokenHash: string): Promise<void>;

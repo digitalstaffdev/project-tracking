@@ -41,7 +41,7 @@ describe.skipIf(!enabled)("postgres API", () => {
       new Request("http://localhost/api/auth/register", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ email: "ada@example.com", password: "correct horse" }),
+        body: JSON.stringify({ name: "Kenny", email: "ada@example.com", password: "correct horse" }),
       }),
     );
     expect(registered.status).toBe(201);

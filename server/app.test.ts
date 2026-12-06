@@ -46,7 +46,7 @@ describe("deal API", () => {
       new Request("http://localhost/api/auth/register", {
         method: "POST",
         headers: { "content-type": "application/json", origin: "http://localhost:5173" },
-        body: JSON.stringify({ email: "Ada@Example.com", password: "correct horse" }),
+        body: JSON.stringify({ name: "Kenny", email: "Ada@Example.com", password: "correct horse" }),
       }),
     );
     expect(registered.status).toBe(201);
@@ -112,7 +112,7 @@ describe("deal API", () => {
 
   it("rejects a duplicate account and a wrong password", async () => {
     const handle = start();
-    const input = JSON.stringify({ email: "ada@example.com", password: "correct horse" });
+    const input = JSON.stringify({ name: "Vuk", email: "ada@example.com", password: "correct horse" });
     await handle(new Request("http://localhost/api/auth/register", { method: "POST", body: input }));
     const again = await handle(new Request("http://localhost/api/auth/register", { method: "POST", body: input }));
     expect(again.status).toBe(400);
@@ -125,11 +125,83 @@ describe("deal API", () => {
     expect(login.status).toBe(400);
   });
 
+  it("assigns a project only to someone who can sign in", async () => {
+    const handle = start();
+    const registered = await handle(
+      new Request("http://localhost/api/auth/register", {
+        method: "POST",
+        body: JSON.stringify({ name: "Kenny", email: "kenny@digitalstaff.dev", password: "correct horse" }),
+      }),
+    );
+    const cookie = cookieFrom(registered);
+    const created = await handle(
+      new Request("http://localhost/api/deals", {
+        method: "POST",
+        headers: { cookie, "content-type": "application/json" },
+        body: JSON.stringify({ title: "Halley Integration", company: "Asthma and Allergy" }),
+      }),
+    );
+    const createdBody = await bodyOf(created);
+    const createdId = createdBody.createdId as string;
+    const users = (createdBody.data as Dataset).users;
+    const kenny = users.find((user) => user.name === "Kenny");
+    expect(kenny?.id).toBeTruthy();
+
+    const rejected = await handle(
+      new Request(`http://localhost/api/deals/${createdId}`, {
+        method: "PATCH",
+        headers: { cookie, "content-type": "application/json" },
+        body: JSON.stringify({
+          title: "Halley Integration",
+          company: "Asthma and Allergy",
+          stage: "in_conversation",
+          note: "",
+          nextAction: "",
+          nextActionOwner: "",
+          dueDate: "",
+          assigneeId: "not-a-login",
+          currentTask: "Review the contract",
+          taskDueDate: "2026-12-13",
+        }),
+      }),
+    );
+    expect(rejected.status).toBe(400);
+
+    const accepted = await handle(
+      new Request(`http://localhost/api/deals/${createdId}`, {
+        method: "PATCH",
+        headers: { cookie, "content-type": "application/json" },
+        body: JSON.stringify({
+          title: "Halley Integration",
+          company: "Asthma and Allergy",
+          stage: "in_conversation",
+          note: "",
+          nextAction: "",
+          nextActionOwner: "",
+          dueDate: "",
+          assigneeId: kenny?.id,
+          currentTask: "Review the contract",
+          taskDueDate: "2026-12-13",
+        }),
+      }),
+    );
+    const saved = (await bodyOf(accepted)).data as Dataset;
+    expect(saved.deals[0]).toMatchObject({ assigneeId: kenny?.id, responsibleName: "Kenny" });
+
+    const outsider = await handle(
+      new Request("http://localhost/api/auth/register", {
+        method: "POST",
+        body: JSON.stringify({ name: "Ada", email: "ada@example.com", password: "correct horse" }),
+      }),
+    );
+    expect(outsider.status).toBe(400);
+  });
+
   it("keeps registration closed when that switch is off", async () => {
     const response = await start({ allowRegistration: false })(
       new Request("http://localhost/api/auth/register", {
         method: "POST",
-        body: JSON.stringify({ email: "ada@example.com", password: "correct horse" }),
+        body: JSON.stringify({ name: "Miljan", email: "ada@example.com", password: "correct horse" }),
       }),
     );
     expect(response.status).toBe(403);

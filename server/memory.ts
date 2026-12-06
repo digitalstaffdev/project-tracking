@@ -18,17 +18,29 @@ export function memoryTracker(): TrackerStore {
 }
 
 export function memoryAuth(): AuthStore {
-  const users: { id: string; email: string; passwordHash: string }[] = [];
+  const users: { id: string; email: string; name: string; phone: string | null; passwordHash: string }[] = [];
   const sessions: { tokenHash: string; userId: string; expiresAt: string }[] = [];
 
   return {
     async createUser(input) {
       if (users.some((user) => user.email === input.email)) return "exists";
-      users.push({ id: input.id, email: input.email, passwordHash: input.passwordHash });
+      if (users.some((user) => user.name.toLowerCase() === input.name.toLowerCase())) return "name";
+      users.push({ id: input.id, email: input.email, name: input.name, phone: null, passwordHash: input.passwordHash });
       return "created";
     },
     async findUserByEmail(email) {
       return users.find((user) => user.email === email) ?? null;
+    },
+    async listUsers() {
+      return users
+        .map((user) => ({ id: user.id, name: user.name, email: user.email, phone: user.phone }))
+        .sort((left, right) => left.name.localeCompare(right.name));
+    },
+    async updatePhone(id, phone) {
+      const user = users.find((item) => item.id === id);
+      if (!user) return false;
+      user.phone = phone;
+      return true;
     },
     async createSession(input) {
       sessions.push({ tokenHash: input.tokenHash, userId: input.userId, expiresAt: input.expiresAt });
