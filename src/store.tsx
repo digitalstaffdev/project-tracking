@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
-import { api, apiBase, readApi, type RemoteWrite } from "./api";
+import { api, readApi, usesApi, type RemoteWrite } from "./api";
 import { localToday } from "./dates";
 import { buildSampleDataset } from "./fixtures";
 import type { MutationResult } from "./mutations";
@@ -26,7 +26,7 @@ type StoreValue = {
 };
 
 const StoreContext = createContext<StoreValue | null>(null);
-const remoteMode = apiBase() !== null;
+const remoteMode = usesApi();
 
 export function StoreProvider({ children }: { children: ReactNode }) {
   const today = useToday();

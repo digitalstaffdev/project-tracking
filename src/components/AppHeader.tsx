@@ -3,11 +3,13 @@ import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { dashboardReturnPath } from "../dashboardState";
 import { useStore } from "../store";
+import { CreateDealDialog } from "./CreateDealDialog";
 import { ReminderPanel } from "./ReminderPanel";
 
 export function AppHeader({ children }: { children?: ReactNode }) {
   const { user, logout } = useStore();
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [creating, setCreating] = useState(false);
   const menuId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
 
@@ -30,11 +32,18 @@ export function AppHeader({ children }: { children?: ReactNode }) {
   return (
     <header className="app-header">
       <div className="shell header-inner">
-        <Link to={dashboardReturnPath()} className="brand">
-          Deal Tracker
-        </Link>
+        <div className="brand-lockup">
+          <Link to={dashboardReturnPath()} className="brand">
+            <span className="mark" aria-hidden="true">ds</span>
+            <span className="brand-name">Digital Staff</span>
+          </Link>
+          <Link to={dashboardReturnPath()} className="product-pill">Deal Tracker</Link>
+        </div>
         <div className="header-tools">
           {user ? <span className="account-email">{user.email}</span> : null}
+          <button className="primary header-add" type="button" onClick={() => setCreating(true)}>
+            <PlusIcon /> Add deal
+          </button>
           {children}
           <div className="settings" ref={rootRef}>
             <button
@@ -54,13 +63,22 @@ export function AppHeader({ children }: { children?: ReactNode }) {
             ) : null}
           </div>
           {user ? (
-            <button className="header-action" type="button" onClick={() => void logout()}>
+            <button className="sign-out" type="button" onClick={() => void logout()}>
               Sign out
             </button>
           ) : null}
         </div>
       </div>
+      {creating ? <CreateDealDialog onClose={() => setCreating(false)} /> : null}
     </header>
+  );
+}
+
+function PlusIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.5">
+      <path d="M12 5v14M5 12h14" />
+    </svg>
   );
 }
 

@@ -54,41 +54,68 @@ export function DealPage() {
     <div className="app">
       <AppHeader />
       <main className="shell detail">
-        <Link className="text-link" to={dashboardReturnPath()}>
+        <Link className="text-link back-link" to={dashboardReturnPath()}>
           Back to dashboard
         </Link>
         <section className="panel deal-header">
           <div className="deal-top">
-            <h1>{deal.title}</h1>
-            <StageBadge stage={deal.stage} />
+            <div>
+              <div className="title-row">
+                <h1>{deal.title}</h1>
+                <StageBadge stage={deal.stage} />
+              </div>
+              <p className="client-name">{deal.company ?? "No client"}</p>
+              {deal.description ? <p className="description">{deal.description}</p> : null}
+            </div>
+            <button className="ghost" type="button" onClick={() => setEditing(true)}>
+              Edit details
+            </button>
           </div>
-          <p className="company">{deal.company ?? "No client"}</p>
-          {deal.description ? <p>{deal.description}</p> : null}
-          <dl className="facts">
-            <dt>Start</dt>
-            <dd>{deal.startDate ? <time dateTime={deal.startDate}>{formatDateOnly(deal.startDate)}</time> : "Not set"}</dd>
-            <dt>Project due</dt>
-            <dd>{deal.projectDueDate ? <time dateTime={deal.projectDueDate}>{formatDateOnly(deal.projectDueDate)}</time> : "Not set"}</dd>
-            <dt>Assignee</dt>
-            <dd>{assigneeOf(deal, data.users)?.name ?? "Unassigned"}</dd>
-            <dt>Next task</dt>
-            <dd>{deal.nextTask ?? "Not set"}</dd>
-            <dt>Text reminder</dt>
-            <dd>{reminderLine(deal, data.users)}</dd>
+          <dl className="facts-row">
+            <div>
+              <dt>Start</dt>
+              <dd>{deal.startDate ? <time dateTime={deal.startDate}>{formatDateOnly(deal.startDate)}</time> : "Not set"}</dd>
+            </div>
+            <div>
+              <dt>Project due</dt>
+              <dd className={deal.projectDueDate && dueStatus(deal.projectDueDate, today) === "overdue" ? "date-late" : undefined}>
+                {deal.projectDueDate ? <time dateTime={deal.projectDueDate}>{formatDateOnly(deal.projectDueDate)}</time> : "Not set"}
+              </dd>
+            </div>
+            <div>
+              <dt>Assignee</dt>
+              <dd>{assigneeOf(deal, data.users)?.name ?? "Unassigned"}</dd>
+            </div>
+            <div>
+              <dt>Next task</dt>
+              <dd>{deal.nextTask ?? "Not set"}</dd>
+            </div>
+            <div>
+              <dt>Text reminder</dt>
+              <dd>{reminderLine(deal, data.users)}</dd>
+            </div>
           </dl>
-          <button type="button" onClick={() => setEditing(true)}>
-            Edit details
-          </button>
         </section>
-        <section className="panel" aria-labelledby="next-move-heading">
-          <h2 id="next-move-heading">Next move</h2>
+        <section className="panel next-move" aria-labelledby="next-move-heading">
+          <div className="section-head">
+            <h2 id="next-move-heading">Next move</h2>
+            {active ? (
+              <button className="ghost" type="button" onClick={() => setNextMoveOpen(true)}>
+                {hasNextAction(deal) ? "Edit next step" : "Add next step"}
+              </button>
+            ) : null}
+          </div>
           {active && hasNextAction(deal) && deal.nextAction ? (
-            <>
-              <dl className="facts">
+            <dl className="facts-row facts-move">
+              <div>
                 <dt>Current task</dt>
                 <dd>{deal.nextAction}</dd>
+              </div>
+              <div>
                 <dt>Ball in court</dt>
                 <dd>{deal.nextActionOwner ? <OwnerBadge owner={deal.nextActionOwner} /> : "Not set"}</dd>
+              </div>
+              <div>
                 <dt>Task due</dt>
                 <dd>
                   {taskDue(deal) ? (
@@ -100,29 +127,21 @@ export function DealPage() {
                     "No due date"
                   )}
                 </dd>
-              </dl>
-              <button type="button" onClick={() => setNextMoveOpen(true)}>
-                Edit next step
-              </button>
-            </>
+              </div>
+            </dl>
           ) : null}
-          {active && !hasNextAction(deal) ? (
-            <div className="stack">
-              <p className="needs">Needs next step</p>
-              <button type="button" onClick={() => setNextMoveOpen(true)}>
-                Add next step
-              </button>
-            </div>
-          ) : null}
+          {active && !hasNextAction(deal) ? <p className="quiet">Needs next step</p> : null}
           {!active ? (
             <p>{`${STAGE_LABEL[deal.stage]}. Next steps stay off until the deal is reopened from Edit details.`}</p>
           ) : null}
         </section>
+        <div className="detail-split">
+        <NotesSection dealId={deal.id} notes={notes} commit={commit} />
         <section className="panel" aria-labelledby="contacts-heading">
           <div className="section-head">
             <h2 id="contacts-heading">Contacts</h2>
-            <button type="button" onClick={() => setContactEditor("add")}>
-              Add contact
+            <button className="ghost" type="button" onClick={() => setContactEditor("add")}>
+              + Add contact
             </button>
           </div>
           {contacts.length === 0 ? <p className="quiet">No contacts yet.</p> : null}
@@ -132,30 +151,32 @@ export function DealPage() {
                 <div>
                   <strong>{contact.name}</strong>
                   {contact.role ? <p className="quiet">{contact.role}</p> : null}
-                  {contact.email ? (
-                    <p>
-                      <a href={`mailto:${contact.email}`}>{contact.email}</a>
-                    </p>
-                  ) : null}
                   {contact.phone ? (
-                    <p>
+                    <p className="contact-line">
+                      <PhoneIcon />
                       <a href={`tel:${contact.phone}`}>{contact.phone}</a>
                     </p>
                   ) : null}
+                  {contact.email ? (
+                    <p className="contact-line">
+                      <MailIcon />
+                      <a href={`mailto:${contact.email}`}>{contact.email}</a>
+                    </p>
+                  ) : null}
                 </div>
-                <div className="actions">
-                  <button type="button" onClick={() => setContactEditor(contact)}>
-                    Edit {contact.name}
+                <div className="contact-actions">
+                  <button className="text-action" type="button" onClick={() => setContactEditor(contact)}>
+                    Edit
                   </button>
-                  <button type="button" onClick={() => setRemoving(contact)}>
-                    Remove {contact.name}
+                  <button className="text-action text-danger" type="button" onClick={() => setRemoving(contact)}>
+                    Remove
                   </button>
                 </div>
               </li>
             ))}
           </ul>
         </section>
-        <NotesSection dealId={deal.id} notes={notes} commit={commit} />
+        </div>
       </main>
       {editing ? <EditDealDialog deal={deal} onClose={() => setEditing(false)} /> : null}
       {nextMoveOpen ? <NextMoveDialog deal={deal} onClose={() => setNextMoveOpen(false)} /> : null}
@@ -177,8 +198,7 @@ function reminderLine(deal: Deal, users: AccountUser[]): string {
   if (!isActiveStage(deal.stage)) return "No texts while this project is inactive.";
   const target = reminderTarget(deal, users);
   if (target.reason) return target.reason;
-  const last = deal.lastReminderAt ? ` Last text ${formatTimestamp(deal.lastReminderAt)}.` : " No text sent yet.";
-  return `Every other morning to ${target.name}.${last}`;
+  return `${target.name} gets a text every other morning.`;
 }
 
 function NotesSection({
@@ -217,10 +237,11 @@ function NotesSection({
       <form className="form" onSubmit={onSubmit}>
         <FormAlert message={saveError ?? errors.form} />
         <div className="field">
-          <label htmlFor="note-body">Note</label>
+          <label className="sr-only" htmlFor="note-body">Note</label>
           <textarea
             id="note-body"
-            rows={4}
+            rows={2}
+            placeholder="What changed?"
             value={body}
             aria-invalid={Boolean(errors.body)}
             aria-describedby={errors.body ? "note-body-error" : undefined}
@@ -232,7 +253,7 @@ function NotesSection({
             </p>
           ) : null}
         </div>
-        <div className="actions">
+        <div className="actions note-actions">
           <button className="primary" type="submit">
             Add note
           </button>
@@ -248,6 +269,23 @@ function NotesSection({
         ))}
       </ul>
     </section>
+  );
+}
+
+function PhoneIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2">
+      <path d="M6 4h3l2 5-2 1a12 12 0 0 0 5 5l1-2 5 2v3a2 2 0 0 1-2 2A16 16 0 0 1 4 6a2 2 0 0 1 2-2z" />
+    </svg>
+  );
+}
+
+function MailIcon() {
+  return (
+    <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2">
+      <rect x="3" y="5" width="18" height="14" rx="2" />
+      <path d="M3 7l9 7 9-7" />
+    </svg>
   );
 }
 

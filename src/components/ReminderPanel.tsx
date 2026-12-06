@@ -5,6 +5,13 @@ import { useStore } from "../store";
 import { FieldError, FormAlert } from "./Dialog";
 import type { FieldErrors } from "../validation";
 
+function formatPhone(phone: string): string {
+  const digits = phone.replace(/\D/g, "");
+  const national = digits.length === 11 && digits.startsWith("1") ? digits.slice(1) : digits;
+  if (national.length !== 10) return phone;
+  return `(${national.slice(0, 3)}) ${national.slice(3, 6)}-${national.slice(6)}`;
+}
+
 export function ReminderPanel() {
   const { data, commit } = useStore();
   const personId = useId();
@@ -41,7 +48,7 @@ export function ReminderPanel() {
         {data.users.map((user) => (
           <li key={user.id}>
             <strong>{user.name}</strong>
-            <span>{user.phone ?? "No mobile number yet"}</span>
+            <span>{user.phone ? formatPhone(user.phone) : "No mobile number yet"}</span>
           </li>
         ))}
       </ul>

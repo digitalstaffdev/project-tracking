@@ -1,5 +1,5 @@
 import { BrowserRouter, Link, Route, Routes } from "react-router-dom";
-import { apiBase } from "./api";
+import { usesApi } from "./api";
 import { AppHeader } from "./components/AppHeader";
 import { AuthScreen } from "./components/AuthScreen";
 import { DashboardPage } from "./pages/DashboardPage";
@@ -19,7 +19,7 @@ export function App() {
 
 function Gate() {
   const { user } = useStore();
-  if (apiBase() && !user) return <AuthScreen />;
+  if (usesApi() && !user) return <AuthScreen />;
   return (
     <Routes>
       <Route path="/" element={<DashboardPage />} />

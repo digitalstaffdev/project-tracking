@@ -1,8 +1,7 @@
-import { useEffect, useState } from "react";
+import { useEffect } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { AppHeader } from "../components/AppHeader";
 import { OwnerBadge, StageBadge, UrgencyBadge } from "../components/Badges";
-import { CreateDealDialog } from "../components/CreateDealDialog";
 import { dueStatus, formatDateOnly, formatUpdated } from "../dates";
 import { assigneeOf, taskDue } from "../reminders";
 import { parseDashboard, rememberDashboardQuery, selectionSearch } from "../dashboardState";
@@ -12,10 +11,10 @@ import { useStore } from "../store";
 import type { AccountUser, Deal } from "../types";
 
 const QUICK_VIEWS: { id: QuickView; label: string; hint: string }[] = [
-  { id: "work_today", label: "Work today", hint: "Ours, due today or overdue" },
-  { id: "our_court", label: "Our court", hint: "Active actions owned by us" },
-  { id: "waiting", label: "Waiting on them", hint: "Active actions owned by them" },
-  { id: "needs_step", label: "Needs next step", hint: "Active deals with no next action" },
+  { id: "work_today", label: "Work today", hint: "Due today or overdue" },
+  { id: "our_court", label: "Our court", hint: "Active actions with us" },
+  { id: "waiting", label: "Waiting on them", hint: "Active actions with them" },
+  { id: "needs_step", label: "Needs next step", hint: "Active deals without an action" },
 ];
 
 const TABS: { id: Lifecycle; label: string }[] = [
@@ -29,8 +28,6 @@ export function DashboardPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const selection = parseDashboard(location.search);
-  const [creating, setCreating] = useState(false);
-
   useEffect(() => {
     document.title = "Deal Tracker";
     rememberDashboardQuery(location.search);
@@ -55,15 +52,11 @@ export function DashboardPage() {
 
   return (
     <div className="app">
-      <AppHeader>
-        <button className="header-action" type="button" onClick={() => setCreating(true)}>
-          Add deal
-        </button>
-      </AppHeader>
+      <AppHeader />
       <main className="shell">
         <div className="page-intro">
           <h1>What needs attention</h1>
-          <p className="quiet">Active work, who has the ball, and what is due. Work today is also counted in Our court.</p>
+          <p className="quiet">Active work, who has the ball, and what is due.</p>
         </div>
         <div className="overview" role="group" aria-label="Morning overview">
           {QUICK_VIEWS.map((view) => (
@@ -74,9 +67,12 @@ export function DashboardPage() {
               aria-pressed={selection.view === view.id}
               onClick={() => show({ tab: "active", view: view.id, stage: null, query: "" })}
             >
-              <span className="overview-label">{view.label}</span>
+              <span className={`overview-icon view-${view.id}`} aria-hidden="true"><ViewIcon id={view.id} /></span>
+              <span className="overview-copy">
+                <span className="overview-label">{view.label}</span>
+                <span className="overview-hint">{view.hint}</span>
+              </span>
               <span className="overview-count">{counts[view.id]}</span>
-              <span className="overview-hint">{view.hint}</span>
             </button>
           ))}
         </div>
@@ -88,18 +84,21 @@ export function DashboardPage() {
               aria-pressed={selection.tab === tab.id}
               onClick={() => show({ tab: tab.id, view: null, stage: null, query: selection.query })}
             >
-              {tab.label} ({counts[tab.id]})
+              {tab.label} <span className="tab-count">{counts[tab.id]}</span>
             </button>
           ))}
         </div>
         <label className="search">
-          <span>Search</span>
-          <input
-            type="search"
-            value={selection.query}
-            placeholder="Title, company, name, email, or phone"
-            onChange={(event) => show({ ...selection, query: event.target.value })}
-          />
+          <span className="sr-only">Search</span>
+          <span className="search-field">
+            <SearchIcon />
+            <input
+              type="search"
+              value={selection.query}
+              placeholder="Title, company, name, email, or phone"
+              onChange={(event) => show({ ...selection, query: event.target.value })}
+            />
+          </span>
         </label>
         {stageOptions.length > 0 ? (
           <div className="stage-filters" role="group" aria-label="Stage">
@@ -146,8 +145,48 @@ export function DashboardPage() {
           </div>
         )}
       </main>
-      {creating ? <CreateDealDialog onClose={() => setCreating(false)} /> : null}
     </div>
+  );
+}
+
+function SearchIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2">
+      <circle cx="11" cy="11" r="7" />
+      <path d="M20 20l-3.5-3.5" />
+    </svg>
+  );
+}
+
+function ViewIcon({ id }: { id: QuickView }) {
+  if (id === "work_today") {
+    return (
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+        <rect x="4" y="5" width="16" height="15" rx="2" />
+        <path d="M8 3v4M16 3v4M4 10h16" />
+      </svg>
+    );
+  }
+  if (id === "our_court") {
+    return (
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+        <path d="M7 7h11M14 4l4 3-4 3M17 17H6M10 14l-4 3 4 3" />
+      </svg>
+    );
+  }
+  if (id === "waiting") {
+    return (
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+        <circle cx="12" cy="12" r="8" />
+        <path d="M12 8v5l3 2" />
+      </svg>
+    );
+  }
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+      <rect x="5" y="4" width="14" height="16" rx="2" />
+      <path d="M8 9h8M8 13h5" />
+    </svg>
   );
 }
 
@@ -174,21 +213,18 @@ function DealRow({ deal, today, users }: { deal: Deal; today: string; users: Acc
       <td>
         <StageBadge stage={deal.stage} />
       </td>
-      <td>{assignee?.name ?? "Unassigned"}</td>
+      <td className={assignee ? undefined : "quiet"}>{assignee?.name ?? "Unassigned"}</td>
       <td>
-        {active && hasNextAction(deal) && deal.nextAction ? (
-          <span className="action">{deal.nextAction}</span>
-        ) : active ? (
-          <span className="needs">Needs next step</span>
-        ) : (
-          <span className="quiet">Updated {formatUpdated(deal.updatedAt)}</span>
-        )}
-        {deal.nextActionOwner ? (
-          <>
-            {" "}
-            <OwnerBadge owner={deal.nextActionOwner} />
-          </>
-        ) : null}
+        <div className="task-cell">
+          {active && hasNextAction(deal) && deal.nextAction ? (
+            <span>{deal.nextAction}</span>
+          ) : active ? (
+            <span className="quiet">Needs next step</span>
+          ) : (
+            <span className="quiet">Updated {formatUpdated(deal.updatedAt)}</span>
+          )}
+          {deal.nextActionOwner ? <OwnerBadge owner={deal.nextActionOwner} /> : null}
+        </div>
       </td>
       <td>
         {due ? (
@@ -197,7 +233,7 @@ function DealRow({ deal, today, users }: { deal: Deal; today: string; users: Acc
             <time dateTime={due}>{formatDateOnly(due)}</time>
           </span>
         ) : (
-          <span className="quiet">No due date</span>
+          <span className="quiet">—</span>
         )}
       </td>
     </tr>

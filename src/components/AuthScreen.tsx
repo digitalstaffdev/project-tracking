@@ -11,7 +11,7 @@ export function AuthScreen() {
   const passwordId = useId();
   const nameErrorId = useId();
   const emailErrorId = useId();
-  const [mode, setMode] = useState<"login" | "register">("register");
+  const [mode, setMode] = useState<"login" | "register">("login");
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");

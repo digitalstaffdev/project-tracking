@@ -5,7 +5,14 @@ export function apiBase(): string | null {
   const value = import.meta.env.VITE_API_URL;
   if (typeof value !== "string") return null;
   const trimmed = value.trim().replace(/\/$/, "");
-  return trimmed || null;
+  if (!trimmed) return null;
+  // "proxy" means the Vite dev server forwards /api to the deployed API.
+  if (trimmed === "proxy") return "";
+  return trimmed;
+}
+
+export function usesApi(): boolean {
+  return apiBase() !== null;
 }
 
 export type RemoteWrite = {
@@ -23,7 +30,7 @@ export type ApiPayload = {
 
 export async function api(path: string, init: RequestInit = {}): Promise<Response> {
   const base = apiBase();
-  if (!base) throw new Error("API address is not configured.");
+  if (base === null) throw new Error("API address is not configured.");
   const headers = new Headers(init.headers);
   if (init.body !== undefined && !headers.has("content-type")) headers.set("content-type", "application/json");
   return fetch(`${base}${path}`, { ...init, headers, credentials: "include" });
