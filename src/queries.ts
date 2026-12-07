@@ -52,6 +52,14 @@ export function blockerForDeal(data: Dataset, dealId: string): ProjectTask | nul
   return tasksForDeal(data, dealId).find((task) => task.blocker && !task.done) ?? null;
 }
 
+/** Person responsible for the step sitting in Next move. Empty when that step is theirs or missing. */
+export function currentTaskAssigneeId(data: Dataset, deal: Deal): string | null {
+  const current = tasksForDeal(data, deal.id).find((task) => task.current && !task.done);
+  if (current) return current.owner === "us" ? current.assigneeId : null;
+  if (isActiveStage(deal.stage) && hasNextAction(deal) && deal.nextActionOwner === "us") return deal.assigneeId;
+  return null;
+}
+
 export function notesForDeal(data: Dataset, dealId: string): Note[] {
   return data.notes
     .filter((note) => note.dealId === dealId)

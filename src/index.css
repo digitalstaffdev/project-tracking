@@ -13,6 +13,8 @@
   --accent: #6d28d9;
   --accent-dark: #5b21b6;
   --link: #2563eb;
+  --action: #2563eb;
+  --action-hover: #1d4ed8;
   --header: #ffffff;
   --danger: #dc2626;
   --amber: #b45309;
@@ -23,8 +25,6 @@
   --table-head: #f7f8f9;
   --hover: #f4f5f8;
   --input-border: #c1c7d0;
-  --pill-border: #dbe4f8;
-  --pill-bg: #f8faff;
   --tab-count: #e8eefc;
   --icon-hover: #e9f2ff;
   --banner: #fdecea;
@@ -59,12 +59,12 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 }
 
 button.primary {
-  background: var(--accent);
-  border-color: var(--accent);
+  background: var(--action);
+  border-color: var(--action);
   color: #fff;
 }
 
-button.primary:hover { background: var(--accent-dark); border-color: var(--accent-dark); }
+button.primary:hover { background: var(--action-hover); border-color: var(--action-hover); }
 
 .header-action, button.ghost {
   background: var(--surface);
@@ -155,7 +155,13 @@ button.danger { background: var(--danger); border-color: var(--danger); color: #
 .team-list li { display: flex; justify-content: space-between; gap: 0.75rem; align-items: baseline; }
 .team-list span { color: var(--muted); }
 
-.brand-lockup { display: flex; align-items: center; gap: 0.75rem; }
+.brand-logo {
+  display: inline-flex;
+  align-items: center;
+  line-height: 0;
+  text-decoration: none;
+}
+.brand-logo img { height: 44px; width: auto; display: block; }
 .brand {
   display: inline-flex;
   align-items: center;
@@ -164,28 +170,6 @@ button.danger { background: var(--danger); border-color: var(--danger); color: #
   font-weight: 700;
   font-size: 0.9rem;
   text-decoration: none;
-}
-.mark {
-  width: 28px;
-  height: 28px;
-  border-radius: 8px;
-  background: #1e1b4b;
-  color: #fff;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 0.72rem;
-  letter-spacing: -0.04em;
-}
-.product-pill {
-  color: var(--link);
-  text-decoration: none;
-  font-weight: 650;
-  font-size: 0.92rem;
-  border: 1px solid var(--pill-border);
-  background: var(--pill-bg);
-  border-radius: 8px;
-  padding: 0.28rem 0.7rem;
 }
 
 h1, .deal-link h2 {
@@ -607,8 +591,6 @@ fieldset { border: 0; padding: 0; margin: 0; }
   --table-head: #181822;
   --hover: #262633;
   --input-border: #3f3f52;
-  --pill-border: #2c3d5c;
-  --pill-bg: #182033;
   --tab-count: #1c2c48;
   --icon-hover: #1c2c48;
   --banner: #3f2222;

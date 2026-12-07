@@ -33,13 +33,9 @@ export function AppHeader({ children }: { children?: ReactNode }) {
   return (
     <header className="app-header">
       <div className="shell header-inner">
-        <div className="brand-lockup">
-          <Link to={dashboardReturnPath()} className="brand">
-            <span className="mark" aria-hidden="true">ds</span>
-            <span className="brand-name">Digital Staff</span>
-          </Link>
-          <Link to={dashboardReturnPath()} className="product-pill">Deal Tracker</Link>
-        </div>
+        <Link to={dashboardReturnPath()} className="brand-logo" aria-label="Deal Tracker">
+          <img src="/logo.png" alt="" />
+        </Link>
         <div className="header-tools">
           {user ? <span className="account-email">{user.email}</span> : null}
           <button className="primary header-add" type="button" onClick={() => setCreating(true)}>

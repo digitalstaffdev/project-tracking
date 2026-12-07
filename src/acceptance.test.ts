@@ -16,7 +16,7 @@ import {
   type IdSource,
   type MutationResult,
 } from "./mutations";
-import { blockerForDeal, notesForDeal, overviewCounts, selectDeals, tasksForDeal, type DashboardSelection } from "./queries";
+import { blockerForDeal, currentTaskAssigneeId, notesForDeal, overviewCounts, selectDeals, tasksForDeal, type DashboardSelection } from "./queries";
 import { emptyDataset } from "./storage";
 import type { Dataset, Deal } from "./types";
 
@@ -346,6 +346,12 @@ describe("sample data and dashboard address", () => {
     const child = tasksForDeal(marked, "job").find((task) => task.parentId === parent.id)!;
     const switched = dataOf(updateProjectTask(marked, child.id, { blocker: true }, ids));
     expect(blockerForDeal(switched, "job")?.title).toBe("Send the form");
+    const ours = dataOf(updateProjectTask(switched, child.id, { current: true, owner: "us", assigneeId: "u-miljan", dueDate: "2026-12-21" }, ids));
+    const project = ours.deals[0]!;
+    project.assigneeId = "u-kenny";
+    expect(currentTaskAssigneeId(ours, project)).toBe("u-miljan");
+    const theirs = dataOf(updateProjectTask(ours, child.id, { owner: "them", current: true }, ids));
+    expect(currentTaskAssigneeId(theirs, { ...theirs.deals[0]!, assigneeId: "u-kenny" })).toBeNull();
     expect(tasksForDeal(switched, "job").filter((task) => task.blocker)).toHaveLength(1);
     expect(addProjectTask(switched, "job", { title: "Too deep", parentId: child.id, owner: "them", dueDate: "2026-12-22" }, ids)).toMatchObject({ ok: false });
     const removed = dataOf(removeProjectTask(switched, parent.id, ids));

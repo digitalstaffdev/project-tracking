@@ -3,9 +3,9 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { AppHeader } from "../components/AppHeader";
 import { OwnerBadge, StageBadge, UrgencyBadge } from "../components/Badges";
 import { dueStatus, formatDateOnly, formatUpdated } from "../dates";
-import { assigneeOf, taskDue } from "../reminders";
+import { taskDue } from "../reminders";
 import { parseDashboard, rememberDashboardQuery, selectionSearch } from "../dashboardState";
-import { blockerForDeal, hasNextAction, overviewCounts, selectDeals, stageChoiceCounts, type QuickView } from "../queries";
+import { blockerForDeal, currentTaskAssigneeId, hasNextAction, overviewCounts, selectDeals, stageChoiceCounts, type QuickView } from "../queries";
 import { lifecycleOf, STAGE_LABEL, stagesIn, type Lifecycle } from "../stages";
 import { useStore } from "../store";
 import type { AccountUser, Deal } from "../types";
@@ -147,7 +147,14 @@ export function DashboardPage() {
               </thead>
               <tbody>
                 {rows.map((deal) => (
-                  <DealRow key={deal.id} deal={deal} today={today} users={data.users} blocker={blockerForDeal(data, deal.id)?.title ?? null} />
+                  <DealRow
+                    key={deal.id}
+                    deal={deal}
+                    today={today}
+                    users={data.users}
+                    assigneeId={currentTaskAssigneeId(data, deal)}
+                    blocker={blockerForDeal(data, deal.id)?.title ?? null}
+                  />
                 ))}
               </tbody>
             </table>
@@ -213,9 +220,21 @@ function emptyMessage(total: number, query: string): string {
   return "No deals in this view.";
 }
 
-function DealRow({ deal, today, users, blocker }: { deal: Deal; today: string; users: AccountUser[]; blocker: string | null }) {
+function DealRow({
+  deal,
+  today,
+  users,
+  assigneeId,
+  blocker,
+}: {
+  deal: Deal;
+  today: string;
+  users: AccountUser[];
+  assigneeId: string | null;
+  blocker: string | null;
+}) {
   const active = lifecycleOf(deal.stage) === "active";
-  const assignee = assigneeOf(deal, users);
+  const assignee = assigneeId ? users.find((user) => user.id === assigneeId) : undefined;
   const due = taskDue(deal);
   const status = deal.nextActionOwner === "us" && due ? dueStatus(due, today) : "none";
   return (
@@ -235,7 +254,7 @@ function DealRow({ deal, today, users, blocker }: { deal: Deal; today: string; u
       <td>
         <StageBadge stage={deal.stage} />
       </td>
-      <td className={assignee ? undefined : "quiet"}>{assignee?.name ?? "Unassigned"}</td>
+      <td className={assignee ? undefined : "quiet"}>{assignee?.name ?? "—"}</td>
       <td>
         <div className="task-cell">
           {active && hasNextAction(deal) && deal.nextAction ? (
