@@ -44,6 +44,10 @@ export type TaskRow = {
   title: string;
   done: boolean;
   blocker: boolean;
+  owner: string | null;
+  assignee_id: string | null;
+  due_date: Date | string | null;
+  is_current: boolean;
   position: number;
 };
 
@@ -121,6 +125,7 @@ export function mapContact(row: ContactRow): Contact {
 }
 
 export function mapTask(row: TaskRow): ProjectTask {
+  const owner = row.owner === "us" || row.owner === "them" ? row.owner : null;
   return {
     id: row.id,
     dealId: row.deal_id,
@@ -128,6 +133,10 @@ export function mapTask(row: TaskRow): ProjectTask {
     title: row.title,
     done: row.done,
     blocker: row.blocker,
+    owner,
+    assigneeId: row.assignee_id,
+    dueDate: dateOnly(row.due_date),
+    current: row.is_current,
     position: row.position,
   };
 }

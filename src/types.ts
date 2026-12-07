@@ -52,7 +52,7 @@ export type Note = {
   createdAt: string;
 };
 
-/** A task on a project. A task may sit under one other task. One open task can be the blocker. */
+/** A task on a project. One open task can be current, and one can be the blocker. */
 export type ProjectTask = {
   id: string;
   dealId: string;
@@ -60,6 +60,10 @@ export type ProjectTask = {
   title: string;
   done: boolean;
   blocker: boolean;
+  owner: Owner | null;
+  assigneeId: string | null;
+  dueDate: string | null;
+  current: boolean;
   position: number;
 };
 

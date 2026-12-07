@@ -6,6 +6,7 @@ import {
   addContact,
   addNote,
   addProjectTask,
+  completeNextMove,
   createDeal,
   removeContact,
   removeProjectTask,
@@ -320,17 +321,48 @@ describe("sample data and dashboard address", () => {
   it("keeps one open blocker and nests a subtask under a task", () => {
     const ids = clock();
     const base = dataset([deal({ id: "job", title: "Buildout" })]);
-    const withParent = dataOf(addProjectTask(base, "job", { title: "Waiting on the clinic" }, ids));
+    const withParent = dataOf(addProjectTask(base, "job", { title: "Waiting on the clinic", owner: "them", dueDate: "2026-12-20" }, ids));
     const parent = tasksForDeal(withParent, "job")[0]!;
-    const withChild = dataOf(addProjectTask(withParent, "job", { title: "Send the form", parentId: parent.id }, ids));
+    const withChild = dataOf(addProjectTask(withParent, "job", { title: "Send the form", parentId: parent.id, owner: "them", dueDate: "2026-12-21" }, ids));
     const marked = dataOf(updateProjectTask(withChild, parent.id, { blocker: true }, ids));
     const child = tasksForDeal(marked, "job").find((task) => task.parentId === parent.id)!;
     const switched = dataOf(updateProjectTask(marked, child.id, { blocker: true }, ids));
     expect(blockerForDeal(switched, "job")?.title).toBe("Send the form");
     expect(tasksForDeal(switched, "job").filter((task) => task.blocker)).toHaveLength(1);
-    expect(addProjectTask(switched, "job", { title: "Too deep", parentId: child.id }, ids)).toMatchObject({ ok: false });
+    expect(addProjectTask(switched, "job", { title: "Too deep", parentId: child.id, owner: "them", dueDate: "2026-12-22" }, ids)).toMatchObject({ ok: false });
     const removed = dataOf(removeProjectTask(switched, parent.id, ids));
     expect(tasksForDeal(removed, "job")).toEqual([]);
+  });
+
+  it("asks for a person when the task is for us, then follows the task chosen next", () => {
+    const ids = clock();
+    const users = [{ id: "u-miljan", name: "Miljan", email: "miljan@example.com", phone: null }];
+    const base = dataset([deal({ id: "job", title: "Buildout", stage: "in_conversation" })], { users });
+    expect(addProjectTask(base, "job", { title: "Call", owner: "us", dueDate: "2026-12-20" }, ids).ok).toBe(false);
+    const added = dataOf(addProjectTask(base, "job", { title: "Call the clinic", owner: "us", assigneeId: "u-miljan", dueDate: "2026-12-20" }, ids));
+    const task = tasksForDeal(added, "job")[0]!;
+    const chosen = dataOf(updateProjectTask(added, task.id, { current: true }, ids));
+    expect(chosen.deals[0]).toMatchObject({
+      nextAction: "Call the clinic",
+      nextActionOwner: "us",
+      assigneeId: "u-miljan",
+      taskDueDate: "2026-12-20",
+    });
+    const done = dataOf(updateProjectTask(chosen, task.id, { done: true }, ids));
+    expect(done.deals[0]).toMatchObject({ nextAction: null, nextActionOwner: null, taskDueDate: null, dueDate: null });
+    expect(tasksForDeal(done, "job")[0]).toMatchObject({ done: true, current: false });
+  });
+
+  it("archives the step sitting in next move", () => {
+    const ids = clock();
+    const users = [{ id: "u-miljan", name: "Miljan", email: "miljan@example.com", phone: null }];
+    const base = dataset(
+      [deal({ id: "job", title: "Buildout", stage: "in_conversation", nextAction: "Send the form", nextActionOwner: "us", dueDate: "2026-12-20", assigneeId: "u-miljan" })],
+      { users },
+    );
+    const done = dataOf(completeNextMove(base, "job", ids));
+    expect(done.deals[0]).toMatchObject({ nextAction: null, nextActionOwner: null, dueDate: null, taskDueDate: null });
+    expect(tasksForDeal(done, "job")[0]).toMatchObject({ title: "Send the form", done: true, current: false, owner: "us", assigneeId: "u-miljan", dueDate: "2026-12-20" });
   });
 
   it("parses tabs, views, and stages", () => {

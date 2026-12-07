@@ -1,6 +1,7 @@
+import { isValidDateOnly } from "./dates";
 import { isActiveStage, isStage, type Stage } from "./stages";
 import type { Dataset, Deal, Owner } from "./types";
-import { toE164 } from "./reminders";
+import { taskDue, toE164 } from "./reminders";
 import { blankToNull, parseOptionalDate, parseEmail, parseNextMove, type FieldErrors, type NextMoveInput } from "./validation";
 
 export type IdSource = {
@@ -371,22 +372,75 @@ export function stampReminders(data: Dataset, dealIds: string[], sentAt: string)
   };
 }
 
+export type TaskInput = {
+  title: string;
+  parentId?: string | null;
+  owner: "" | Owner | null;
+  assigneeId?: string | null;
+  dueDate?: string | null;
+};
+
 export type TaskPatch = {
   title?: string;
   done?: boolean;
   blocker?: boolean;
+  owner?: "" | Owner | null;
+  assigneeId?: string | null;
+  dueDate?: string | null;
+  current?: boolean;
 };
 
-export function addProjectTask(
-  data: Dataset,
-  dealId: string,
-  input: { title: string; parentId?: string | null },
-  ids: IdSource,
-): MutationResult {
+type TaskShape = {
+  title: string;
+  owner: Owner | null;
+  assigneeId: string | null;
+  dueDate: string | null;
+};
+
+function taskProblems(task: TaskShape, users: Dataset["users"], strict: boolean): FieldErrors {
+  const errors: FieldErrors = {};
+  if (!task.title.trim()) errors.title = "Enter a task.";
+  if (task.owner !== "us" && task.owner !== "them") {
+    if (strict) errors.owner = "Choose who this task is for.";
+  } else if (task.owner === "us") {
+    if (!task.assigneeId) errors.assigneeId = "Choose who on the team has this task.";
+    else if (users.length > 0 && !users.some((user) => user.id === task.assigneeId)) errors.assigneeId = "Choose who on the team has this task.";
+  }
+  if (!task.dueDate) {
+    if (strict) errors.dueDate = "Enter a due date.";
+  } else if (!isValidDateOnly(task.dueDate)) {
+    errors.dueDate = "Enter a real date.";
+  }
+  return errors;
+}
+
+function clearCurrentStep(deal: Deal, now: string): Deal {
+  return { ...deal, nextAction: null, nextActionOwner: null, dueDate: null, taskDueDate: null, updatedAt: now };
+}
+
+function followTask(deal: Deal, task: TaskShape & { owner: Owner }, users: Dataset["users"], now: string): Deal {
+  const assignee = task.owner === "us" ? users.find((user) => user.id === task.assigneeId) : undefined;
+  return {
+    ...deal,
+    nextAction: task.title.trim(),
+    nextActionOwner: task.owner,
+    dueDate: task.owner === "us" ? task.dueDate : null,
+    taskDueDate: task.dueDate,
+    assigneeId: assignee ? assignee.id : deal.assigneeId,
+    responsibleName: assignee ? assignee.name : deal.responsibleName,
+    updatedAt: now,
+  };
+}
+
+export function addProjectTask(data: Dataset, dealId: string, input: TaskInput, ids: IdSource): MutationResult {
   const deal = findDeal(data, dealId);
   if (!deal) return { ok: false, errors: { form: "This project is no longer in the tracker." } };
-  const title = input.title.trim();
-  if (!title) return { ok: false, errors: { title: "Enter a task." } };
+  const owner = input.owner === "us" || input.owner === "them" ? input.owner : null;
+  const assigneeId = owner === "us" ? input.assigneeId?.trim() || null : null;
+  const dueDate = input.dueDate?.trim() || null;
+  const shape = { title: input.title.trim(), owner, assigneeId, dueDate };
+  const errors = taskProblems(shape, data.users ?? [], true);
+  if (Object.keys(errors).length > 0) return { ok: false, errors };
   const existing = data.tasks ?? [];
   const parentId = input.parentId ?? null;
   if (parentId) {
@@ -400,9 +454,13 @@ export function addProjectTask(
     id: ids.id(),
     dealId,
     parentId,
-    title,
+    title: shape.title,
     done: false,
     blocker: false,
+    owner,
+    assigneeId,
+    dueDate,
+    current: false,
     position,
   };
   return {
@@ -422,16 +480,61 @@ export function updateProjectTask(data: Dataset, taskId: string, patch: TaskPatc
   const deal = findDeal(data, task.dealId);
   if (!deal) return { ok: false, errors: { form: "This project is no longer in the tracker." } };
   const title = patch.title === undefined ? task.title : patch.title.trim();
-  if (!title) return { ok: false, errors: { title: "Enter a task." } };
+  const owner = patch.owner === undefined ? task.owner : patch.owner === "us" || patch.owner === "them" ? patch.owner : null;
+  const dueDate = patch.dueDate === undefined ? task.dueDate : patch.dueDate?.trim() || null;
+  const assigneeId = owner === "us" ? (patch.assigneeId === undefined ? task.assigneeId : patch.assigneeId?.trim() || null) : null;
+  const done = patch.done ?? task.done;
+  const wantsCurrent = patch.current === true && !done;
+  const strict = wantsCurrent || patch.owner !== undefined || patch.dueDate !== undefined || patch.assigneeId !== undefined;
+  const errors = taskProblems({ title, owner, assigneeId, dueDate }, data.users ?? [], strict && (wantsCurrent || !task.owner || patch.owner !== undefined || patch.dueDate !== undefined));
+  if (Object.keys(errors).length > 0) return { ok: false, errors };
   const blocker = patch.blocker ?? task.blocker;
+  const current = wantsCurrent || (patch.current === undefined && task.current && !done);
+  const now = ids.now();
   const tasks = currentTasks.map((item) => {
-    if (item.id === taskId) {
-      return { ...item, title, done: patch.done ?? item.done, blocker };
-    }
-    if (blocker && item.dealId === task.dealId) return { ...item, blocker: false };
-    return item;
+    if (item.id === taskId) return { ...item, title, owner, assigneeId, dueDate, done, blocker, current };
+    const cleared = wantsCurrent && item.dealId === task.dealId ? { ...item, current: false } : item;
+    if (blocker && cleared.dealId === task.dealId) return { ...cleared, blocker: false };
+    return cleared;
   });
-  return { ok: true, data: { ...replaceDeal(data, { ...deal, updatedAt: ids.now() }), tasks } };
+  const saved = tasks.find((item) => item.id === taskId)!;
+  let nextDeal = { ...deal, updatedAt: now };
+  if (saved.current && saved.owner) nextDeal = followTask(nextDeal, { title: saved.title, owner: saved.owner, assigneeId: saved.assigneeId, dueDate: saved.dueDate }, data.users ?? [], now);
+  else if (task.current && !saved.current) nextDeal = clearCurrentStep(deal, now);
+  return { ok: true, data: { ...replaceDeal(data, nextDeal), tasks } };
+}
+
+/** Move whatever is in Next move into the archive and clear the drop zone. */
+export function completeNextMove(data: Dataset, dealId: string, ids: IdSource): MutationResult {
+  const deal = findDeal(data, dealId);
+  if (!deal) return { ok: false, errors: { form: "This project is no longer in the tracker." } };
+  const tasks = data.tasks ?? [];
+  const current = tasks.find((task) => task.dealId === dealId && task.current && !task.done);
+  if (current) return updateProjectTask(data, current.id, { done: true }, ids);
+  const title = deal.nextAction?.trim() ?? "";
+  if (!title) return { ok: false, errors: { form: "There is no next step to complete." } };
+  const owner = deal.nextActionOwner === "us" || deal.nextActionOwner === "them" ? deal.nextActionOwner : null;
+  const position = tasks.filter((task) => task.dealId === dealId && !task.parentId).reduce((max, task) => Math.max(max, task.position), 0) + 1;
+  const task = {
+    id: ids.id(),
+    dealId,
+    parentId: null,
+    title,
+    done: true,
+    blocker: false,
+    owner,
+    assigneeId: owner === "us" ? deal.assigneeId : null,
+    dueDate: taskDue(deal),
+    current: false,
+    position,
+  };
+  return {
+    ok: true,
+    data: {
+      ...replaceDeal(data, clearCurrentStep(deal, ids.now())),
+      tasks: [...tasks, task],
+    },
+  };
 }
 
 export function removeProjectTask(data: Dataset, taskId: string, ids: IdSource): MutationResult {
@@ -444,10 +547,12 @@ export function removeProjectTask(data: Dataset, taskId: string, ids: IdSource):
   for (const item of currentTasks) {
     if (item.parentId && drop.has(item.parentId)) drop.add(item.id);
   }
+  const removedCurrent = currentTasks.some((item) => drop.has(item.id) && item.current);
+  const now = ids.now();
   return {
     ok: true,
     data: {
-      ...replaceDeal(data, { ...deal, updatedAt: ids.now() }),
+      ...replaceDeal(data, removedCurrent ? clearCurrentStep(deal, now) : { ...deal, updatedAt: now }),
       tasks: currentTasks.filter((item) => !drop.has(item.id)),
     },
   };

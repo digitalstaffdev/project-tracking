@@ -21,6 +21,7 @@ export type FieldErrors = {
   nextTask?: string;
   responsibleName?: string;
   assigneeId?: string;
+  owner?: string;
   taskDueDate?: string;
 };
 

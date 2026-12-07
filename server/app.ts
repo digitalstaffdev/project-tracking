@@ -3,6 +3,7 @@ import {
   addContact,
   addNote,
   addProjectTask,
+  completeNextMove,
   createDeal,
   liveIds,
   removeContact,
@@ -62,6 +63,7 @@ export function createApp(input: AppDeps): (request: Request) => Promise<Respons
     { method: "POST", path: "/api/deals", auth: true, handle: (ctx) => create(deps, ctx) },
     { method: "PATCH", path: "/api/deals/:id", auth: true, handle: (ctx) => editDeal(deps, ctx) },
     { method: "PUT", path: "/api/deals/:id/next-move", auth: true, handle: (ctx) => editNextMove(deps, ctx) },
+    { method: "POST", path: "/api/deals/:id/next-move/complete", auth: true, handle: (ctx) => finishNextMove(deps, ctx) },
     { method: "POST", path: "/api/deals/:id/contacts", auth: true, handle: (ctx) => createContact(deps, ctx) },
     { method: "PATCH", path: "/api/contacts/:id", auth: true, handle: (ctx) => editContact(deps, ctx) },
     { method: "DELETE", path: "/api/contacts/:id", auth: true, handle: (ctx) => deleteContact(deps, ctx) },
@@ -217,10 +219,25 @@ async function reminders(deps: AppDeps): Promise<Response> {
   return json(200, summary);
 }
 
+async function finishNextMove(deps: AppDeps, ctx: RequestCtx): Promise<Response> {
+  return commit(deps, (current) => completeNextMove(current, ctx.params.id ?? "", liveIds()));
+}
+
 async function createTask(deps: AppDeps, ctx: RequestCtx): Promise<Response> {
   const parent = text(ctx.body.parentId).trim();
   return commit(deps, (current) =>
-    addProjectTask(current, ctx.params.id ?? "", { title: text(ctx.body.title), parentId: parent || null }, liveIds()),
+    addProjectTask(
+      current,
+      ctx.params.id ?? "",
+      {
+        title: text(ctx.body.title),
+        parentId: parent || null,
+        owner: owner(ctx.body.owner),
+        assigneeId: text(ctx.body.assigneeId) || null,
+        dueDate: text(ctx.body.dueDate),
+      },
+      liveIds(),
+    ),
   );
 }
 
@@ -228,7 +245,13 @@ async function editTask(deps: AppDeps, ctx: RequestCtx): Promise<Response> {
   const done = typeof ctx.body.done === "boolean" ? ctx.body.done : undefined;
   const blocker = typeof ctx.body.blocker === "boolean" ? ctx.body.blocker : undefined;
   const title = "title" in ctx.body ? text(ctx.body.title) : undefined;
-  return commit(deps, (current) => updateProjectTask(current, ctx.params.id ?? "", { done, blocker, title }, liveIds()));
+  const taskOwner = "owner" in ctx.body ? owner(ctx.body.owner) : undefined;
+  const assigneeId = "assigneeId" in ctx.body ? text(ctx.body.assigneeId) || null : undefined;
+  const dueDate = "dueDate" in ctx.body ? text(ctx.body.dueDate) : undefined;
+  const current = ctx.body.current === true ? true : undefined;
+  return commit(deps, (dataset) =>
+    updateProjectTask(dataset, ctx.params.id ?? "", { done, blocker, title, owner: taskOwner, assigneeId, dueDate, current }, liveIds()),
+  );
 }
 
 async function deleteTask(deps: AppDeps, ctx: RequestCtx): Promise<Response> {

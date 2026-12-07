@@ -24,7 +24,13 @@ export function completeDataset(data: Dataset): Dataset {
     version: 1,
     contacts: data.contacts,
     notes: data.notes,
-    tasks: data.tasks ?? [],
+    tasks: (data.tasks ?? []).map((task) => ({
+      ...task,
+      owner: task.owner === "us" || task.owner === "them" ? task.owner : null,
+      assigneeId: task.assigneeId ?? null,
+      dueDate: task.dueDate ?? null,
+      current: task.current ?? false,
+    })),
     teamMembers: data.teamMembers ?? [],
     users: data.users ?? [],
     deals: data.deals.map((deal) => ({
@@ -136,6 +142,10 @@ function isProjectTask(value: unknown): value is ProjectTask {
   if (!isPresentText(value.id) || !isPresentText(value.dealId) || !isPresentText(value.title)) return false;
   if (value.parentId !== null && typeof value.parentId !== "string") return false;
   if (typeof value.done !== "boolean" || typeof value.blocker !== "boolean") return false;
+  if (value.owner !== undefined && value.owner !== null && value.owner !== "us" && value.owner !== "them") return false;
+  if (value.assigneeId !== undefined && !isNullableText(value.assigneeId)) return false;
+  if (value.dueDate !== undefined && value.dueDate !== null && (typeof value.dueDate !== "string" || !isValidDateOnly(value.dueDate))) return false;
+  if (value.current !== undefined && typeof value.current !== "boolean") return false;
   return typeof value.position === "number" && Number.isFinite(value.position);
 }
 

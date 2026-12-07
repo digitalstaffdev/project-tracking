@@ -1,21 +1,21 @@
 import { useEffect, useState } from "react";
-import type { FormEvent } from "react";
+import type { DragEvent, FormEvent } from "react";
 import { Link, useParams } from "react-router-dom";
 import { AppHeader } from "../components/AppHeader";
 import { OwnerBadge, StageBadge, UrgencyBadge } from "../components/Badges";
 import { ContactDialog } from "../components/ContactDialog";
-import { Dialog, FormAlert } from "../components/Dialog";
+import { Dialog, FieldError, FormAlert } from "../components/Dialog";
 import { EditDealDialog } from "../components/EditDealDialog";
 import { NextMoveDialog } from "../components/NextMoveDialog";
-import { TaskList } from "../components/TaskList";
+import { TASK_DRAG_TYPE, TaskList } from "../components/TaskList";
 import { dashboardReturnPath } from "../dashboardState";
 import { dueStatus, formatDateOnly, formatTimestamp } from "../dates";
 import { assigneeOf, reminderTarget, taskDue } from "../reminders";
-import { addNote, liveIds, removeContact } from "../mutations";
-import { contactsForDeal, hasNextAction, notesForDeal } from "../queries";
+import { addNote, completeNextMove, liveIds, removeContact, updateProjectTask } from "../mutations";
+import { contactsForDeal, hasNextAction, notesForDeal, tasksForDeal } from "../queries";
 import { isActiveStage, STAGE_LABEL } from "../stages";
 import { useStore } from "../store";
-import type { AccountUser, Contact, Deal } from "../types";
+import type { AccountUser, Contact, Deal, Owner, ProjectTask } from "../types";
 import type { FieldErrors } from "../validation";
 
 export function DealPage() {
@@ -26,6 +26,10 @@ export function DealPage() {
   const [nextMoveOpen, setNextMoveOpen] = useState(false);
   const [contactEditor, setContactEditor] = useState<Contact | null | "add" | "closed">("closed");
   const [removing, setRemoving] = useState<Contact | null>(null);
+  const [dropOver, setDropOver] = useState(false);
+  const [moveError, setMoveError] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  const [editingTask, setEditingTask] = useState(false);
 
   useEffect(() => {
     document.title = deal ? `${deal.title} · Deal Tracker` : "Deal not found · Deal Tracker";
@@ -46,10 +50,37 @@ export function DealPage() {
     );
   }
 
+  const projectId = deal.id;
   const contacts = contactsForDeal(data, deal.id);
   const notes = notesForDeal(data, deal.id);
+  const currentTask = tasksForDeal(data, deal.id).find((task) => task.current && !task.done) ?? null;
   const active = isActiveStage(deal.stage);
-  const status = deal.nextActionOwner === "us" ? dueStatus(deal.dueDate, today) : "none";
+  const stepTitle = currentTask?.title ?? (hasNextAction(deal) ? deal.nextAction : null);
+  const stepOwner = currentTask ? currentTask.owner : deal.nextActionOwner;
+  const stepDue = currentTask ? currentTask.dueDate : taskDue(deal);
+  const stepStatus = stepOwner === "us" ? dueStatus(stepDue, today) : "none";
+
+  async function dropTask(event: DragEvent<HTMLElement>) {
+    event.preventDefault();
+    setDropOver(false);
+    const taskId = event.dataTransfer.getData(TASK_DRAG_TYPE) || event.dataTransfer.getData("text/plain");
+    if (!taskId) return;
+    const result = await commit((dataset) => updateProjectTask(dataset, taskId, { current: true }, liveIds()), {
+      method: "PATCH",
+      path: `/api/tasks/${taskId}`,
+      body: { current: true },
+    });
+    setMoveError(result.ok ? null : (result.message ?? result.errors?.form ?? "That task could not be moved."));
+  }
+
+  async function completeShownStep(): Promise<boolean> {
+    const result = await commit((dataset) => completeNextMove(dataset, projectId, liveIds()), {
+      method: "POST",
+      path: `/api/deals/${projectId}/next-move/complete`,
+    });
+    setMoveError(result.ok ? null : (result.message ?? result.errors?.form ?? "That step could not be completed."));
+    return result.ok;
+  }
 
   return (
     <div className="app">
@@ -97,41 +128,72 @@ export function DealPage() {
             </div>
           </dl>
         </section>
-        <section className="panel next-move" aria-labelledby="next-move-heading">
+        <section
+          className={dropOver ? "panel next-move is-drop-over" : "panel next-move"}
+          aria-labelledby="next-move-heading"
+          onDragOver={
+            active && !stepTitle
+              ? (event) => {
+                  event.preventDefault();
+                  event.dataTransfer.dropEffect = "move";
+                  setDropOver(true);
+                }
+              : undefined
+          }
+          onDragLeave={(event) => {
+            const next = event.relatedTarget;
+            if (next instanceof Node && event.currentTarget.contains(next)) return;
+            setDropOver(false);
+          }}
+          onDrop={active && !stepTitle ? (event) => void dropTask(event) : undefined}
+        >
           <div className="section-head">
             <h2 id="next-move-heading">Next move</h2>
-            {active ? (
+            {active && !currentTask && !hasNextAction(deal) ? (
               <button className="ghost" type="button" onClick={() => setNextMoveOpen(true)}>
-                {hasNextAction(deal) ? "Edit next step" : "Add next step"}
+                Add next step
               </button>
             ) : null}
           </div>
-          {active && hasNextAction(deal) && deal.nextAction ? (
+          <FormAlert message={confirming ? null : moveError} />
+          {stepTitle ? (
             <dl className="facts-row facts-move">
               <div>
                 <dt>Current task</dt>
-                <dd>{deal.nextAction}</dd>
+                <dd>{stepTitle}</dd>
               </div>
               <div>
                 <dt>Ball in court</dt>
-                <dd>{deal.nextActionOwner ? <OwnerBadge owner={deal.nextActionOwner} /> : "Not set"}</dd>
+                <dd>{stepOwner ? <OwnerBadge owner={stepOwner} /> : "Not set"}</dd>
               </div>
               <div>
                 <dt>Task due</dt>
                 <dd>
-                  {taskDue(deal) ? (
+                  {stepDue ? (
                     <>
-                      {deal.nextActionOwner === "us" && (status === "overdue" || status === "today") ? <UrgencyBadge status={status} /> : null}{" "}
-                      <time dateTime={taskDue(deal) ?? undefined}>{formatDateOnly(taskDue(deal) ?? "")}</time>
+                      {stepOwner === "us" && (stepStatus === "overdue" || stepStatus === "today") ? <UrgencyBadge status={stepStatus} /> : null}{" "}
+                      <time dateTime={stepDue}>{formatDateOnly(stepDue)}</time>
                     </>
                   ) : (
                     "No due date"
                   )}
                 </dd>
               </div>
+              {active ? (
+                <div className="move-actions">
+                  <button className="ghost icon-button" type="button" aria-label="Edit current task" onClick={() => (currentTask ? setEditingTask(true) : setNextMoveOpen(true))}>
+                    <PenIcon />
+                  </button>
+                  <button className="ghost icon-button" type="button" aria-label="Complete task" onClick={() => setConfirming(true)}>
+                    <CheckIcon />
+                  </button>
+                </div>
+              ) : null}
             </dl>
           ) : null}
-          {active && !hasNextAction(deal) ? <p className="quiet">Needs next step</p> : null}
+          {active && !stepTitle ? (
+            <div className={dropOver ? "drop-zone is-over" : "drop-zone"}>Drop a task here</div>
+          ) : null}
           {!active ? (
             <p>{`${STAGE_LABEL[deal.stage]}. Next steps stay off until the deal is reopened from Edit details.`}</p>
           ) : null}
@@ -182,6 +244,33 @@ export function DealPage() {
       </main>
       {editing ? <EditDealDialog deal={deal} onClose={() => setEditing(false)} /> : null}
       {nextMoveOpen ? <NextMoveDialog deal={deal} onClose={() => setNextMoveOpen(false)} /> : null}
+      {editingTask && currentTask ? (
+        <EditCurrentTaskDialog task={currentTask} users={data.users} onClose={() => setEditingTask(false)} />
+      ) : null}
+      {confirming && stepTitle ? (
+        <Dialog title="Complete this task?" onClose={() => setConfirming(false)}>
+          <p>
+            <strong>{stepTitle}</strong> will leave Next move and move to Archived.
+          </p>
+          <FormAlert message={moveError} />
+          <div className="actions">
+            <button type="button" onClick={() => setConfirming(false)}>
+              Cancel
+            </button>
+            <button
+              className="primary"
+              type="button"
+              onClick={() => {
+                void completeShownStep().then((ok) => {
+                  if (ok) setConfirming(false);
+                });
+              }}
+            >
+              Complete task
+            </button>
+          </div>
+        </Dialog>
+      ) : null}
       {contactEditor !== "closed" ? (
         <ContactDialog
           dealId={deal.id}
@@ -327,5 +416,107 @@ function RemoveContactDialog({
         </button>
       </div>
     </Dialog>
+  );
+}
+
+function EditCurrentTaskDialog({ task, users, onClose }: { task: ProjectTask; users: AccountUser[]; onClose: () => void }) {
+  const { commit } = useStore();
+  const [title, setTitle] = useState(task.title);
+  const [owner, setOwner] = useState<"" | Owner>(task.owner ?? "");
+  const [assigneeId, setAssigneeId] = useState(task.assigneeId ?? "");
+  const [dueDate, setDueDate] = useState(task.dueDate ?? "");
+  const [errors, setErrors] = useState<FieldErrors>({});
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const titleId = `edit-task-title-${task.id}`;
+  const dueId = `edit-task-due-${task.id}`;
+
+  async function onSubmit(event: FormEvent) {
+    event.preventDefault();
+    const body = { title, owner, assigneeId: owner === "us" ? assigneeId || null : null, dueDate };
+    const result = await commit((dataset) => updateProjectTask(dataset, task.id, body, liveIds()), {
+      method: "PATCH",
+      path: `/api/tasks/${task.id}`,
+      body,
+    });
+    if (!result.ok) {
+      setErrors(result.errors ?? {});
+      setSaveError(result.message ?? null);
+      return;
+    }
+    onClose();
+  }
+
+  return (
+    <Dialog title="Edit current task" onClose={onClose}>
+      <form className="form" onSubmit={onSubmit}>
+        <FormAlert message={saveError ?? errors.form} />
+        <div className="field">
+          <label htmlFor={titleId}>Task</label>
+          <input id={titleId} autoFocus value={title} onChange={(event) => setTitle(event.target.value)} />
+          <FieldError id={`${titleId}-error`} message={errors.title} />
+        </div>
+        <div className="field">
+          <label htmlFor={`${titleId}-for`}>Who it is for</label>
+          <select
+            id={`${titleId}-for`}
+            value={owner}
+            onChange={(event) => {
+              const next = event.target.value === "us" || event.target.value === "them" ? event.target.value : "";
+              setOwner(next);
+              if (next !== "us") setAssigneeId("");
+            }}
+          >
+            <option value="">Choose</option>
+            <option value="us">Us</option>
+            <option value="them">Them</option>
+          </select>
+          <FieldError id={`${titleId}-owner-error`} message={errors.owner} />
+        </div>
+        {owner === "us" ? (
+          <div className="field">
+            <label htmlFor={`${titleId}-assignee`}>Assignee</label>
+            <select id={`${titleId}-assignee`} value={assigneeId} onChange={(event) => setAssigneeId(event.target.value)}>
+              <option value="">Choose a person</option>
+              {users.map((user) => (
+                <option key={user.id} value={user.id}>
+                  {user.name}
+                </option>
+              ))}
+            </select>
+            <FieldError id={`${titleId}-assignee-error`} message={errors.assigneeId} />
+          </div>
+        ) : null}
+        <div className="field">
+          <label htmlFor={dueId}>Due date</label>
+          <input id={dueId} type="date" value={dueDate} onChange={(event) => setDueDate(event.target.value)} />
+          <FieldError id={`${dueId}-error`} message={errors.dueDate} />
+        </div>
+        <div className="actions">
+          <button className="primary" type="submit">
+            Save
+          </button>
+          <button type="button" onClick={onClose}>
+            Cancel
+          </button>
+        </div>
+      </form>
+    </Dialog>
+  );
+}
+
+function PenIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2">
+      <path d="M12 20h9" />
+      <path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L8 18l-4 1 1-4 11.5-11.5z" />
+    </svg>
+  );
+}
+
+function CheckIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2">
+      <path d="M20 6 9 17l-5-5" />
+    </svg>
   );
 }

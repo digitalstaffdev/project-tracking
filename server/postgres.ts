@@ -136,8 +136,8 @@ async function replaceDataset(client: PoolClient, data: Dataset): Promise<void> 
   const tasks = [...(data.tasks ?? [])].sort((a, b) => Number(a.parentId !== null) - Number(b.parentId !== null));
   for (const task of tasks) {
     await client.query(
-      `INSERT INTO project_tasks (id, deal_id, parent_id, title, done, blocker, position) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
-      [task.id, task.dealId, task.parentId, task.title, task.done, task.blocker, task.position],
+      `INSERT INTO project_tasks (id, deal_id, parent_id, title, done, blocker, owner, assignee_id, due_date, is_current, position) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+      [task.id, task.dealId, task.parentId, task.title, task.done, task.blocker, task.owner, task.assigneeId, task.dueDate, task.current, task.position],
     );
   }
   await client.query("DELETE FROM team_members");

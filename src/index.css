@@ -365,26 +365,54 @@ input, select, textarea {
 
 .blocker-line { margin: 2px 0 0; font-size: 12px; }
 .blocker-line strong { font-weight: 650; color: var(--amber); }
-.task-add { display: flex; gap: 8px; margin: 10px 0; }
-.task-add input { flex: 1; }
-.task-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
-.task-children { margin-top: 8px; margin-left: 26px; }
-.task-item.is-blocker { background: color-mix(in srgb, var(--amber) 8%, transparent); border-radius: 8px; padding: 4px 6px; }
-.task-row { display: flex; align-items: center; gap: 8px; min-height: 28px; }
-.task-title { font-weight: 550; }
-.task-title.is-done { color: var(--muted); text-decoration: line-through; }
-.task-actions { margin-left: auto; display: flex; gap: 10px; flex-wrap: wrap; }
-.blocker-pill {
-  font-size: 11px;
-  font-weight: 650;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-  color: var(--amber);
-  border: 1px solid color-mix(in srgb, var(--amber) 45%, transparent);
-  border-radius: 999px;
-  padding: 1px 7px;
+.drop-zone {
+  margin-top: 0.75rem;
+  min-height: 4.5rem;
+  display: grid;
+  place-items: center;
+  border: 1px dashed var(--input-border);
+  border-radius: 10px;
+  color: var(--muted);
+  background: transparent;
 }
-.task-child-add { margin-left: 26px; }
+.drop-zone.is-over,
+.next-move.is-drop-over .drop-zone {
+  border-color: var(--accent);
+  color: var(--ink);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+.next-move.is-drop-over { box-shadow: inset 0 0 0 1px var(--accent); }
+.next-move-title { margin: 0.75rem 0 0.15rem; font-weight: 650; }
+.drag-handle { display: inline-flex; cursor: grab; color: var(--muted); padding: 0.2rem; touch-action: none; }
+.drag-handle:active { cursor: grabbing; }
+.archive-heading { margin: 1.2rem 0 0.2rem; font-size: 0.95rem; }
+.task-table-wrap { overflow: hidden; margin-top: 0.6rem; }
+.task-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+.task-table th {
+  text-align: left;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--muted);
+  padding: 0.4rem 0.45rem;
+  border-bottom: 1px solid var(--line);
+}
+.task-table td { padding: 0.4rem 0.45rem; border-bottom: 1px solid var(--line); vertical-align: middle; }
+.task-table tr.is-current td { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.task-table .col-drag { width: 2.2rem; }
+.task-table .col-actions { width: 5.5rem; }
+.task-table:not(.archive-table) th:nth-child(3),
+.task-table:not(.archive-table) td:nth-child(3) { width: 6.2rem; }
+.task-table:not(.archive-table) th:nth-child(4),
+.task-table:not(.archive-table) td:nth-child(4) { width: 9rem; }
+.task-table:not(.archive-table) th:nth-child(5),
+.task-table:not(.archive-table) td:nth-child(5) { width: 9.2rem; }
+.task-table .move-actions { display: flex; flex-direction: row; flex-wrap: nowrap; gap: 0.35rem; justify-content: flex-end; align-items: center; }
+.task-table input,
+.task-table select { width: 100%; min-height: 32px; }
+.task-title.is-done { color: var(--muted); text-decoration: line-through; }
+.task-save { display: flex; gap: 0.35rem; }
+.blocker-toggle.is-on { color: var(--amber); font-weight: 700; }
+.icon-button { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; }
 
 .issue-link { color: var(--link); font-weight: 650; text-decoration: none; }
 .task-cell { display: grid; justify-items: start; gap: 0.3rem; }
@@ -476,7 +504,8 @@ input, select, textarea {
 .facts-row > div { display: grid; gap: 0.2rem; align-content: start; }
 .facts-row dt { color: var(--muted); font-size: 0.78rem; }
 .facts-row dd { margin: 0; font-weight: 650; }
-.facts-move { grid-template-columns: 1.5fr 0.8fr 0.8fr; margin-top: 0.9rem; padding-top: 0; border-top: 0; }
+.facts-move { grid-template-columns: 1.5fr 0.8fr 0.8fr auto; margin-top: 0.9rem; padding-top: 0; border-top: 0; align-items: end; }
+.facts-move .move-actions { display: flex; flex-direction: row; flex-wrap: nowrap; gap: 0.35rem; align-items: center; justify-content: flex-end; }
 .date-late { color: var(--danger); }
 .note-actions { justify-content: flex-end; }
 .contact-line { display: flex; align-items: center; gap: 0.4rem; margin: 0.2rem 0; color: var(--muted); }
