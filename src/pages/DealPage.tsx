@@ -59,6 +59,8 @@ export function DealPage() {
   const stepOwner = currentTask ? currentTask.owner : deal.nextActionOwner;
   const stepDue = currentTask ? currentTask.dueDate : taskDue(deal);
   const stepStatus = stepOwner === "us" ? dueStatus(stepDue, today) : "none";
+  const stepAssigneeId = currentTask ? (currentTask.owner === "us" ? currentTask.assigneeId : null) : stepOwner === "us" ? deal.assigneeId : null;
+  const stepAssignee = stepAssigneeId ? data.users.find((user) => user.id === stepAssigneeId) : undefined;
 
   async function dropTask(event: DragEvent<HTMLElement>) {
     event.preventDefault();
@@ -165,6 +167,10 @@ export function DealPage() {
               <div>
                 <dt>Ball in court</dt>
                 <dd>{stepOwner ? <OwnerBadge owner={stepOwner} /> : "Not set"}</dd>
+              </div>
+              <div>
+                <dt>Assignee</dt>
+                <dd>{stepOwner === "us" ? (stepAssignee?.name ?? "Unassigned") : "—"}</dd>
               </div>
               <div>
                 <dt>Task due</dt>

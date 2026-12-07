@@ -504,7 +504,7 @@ input, select, textarea {
 .facts-row > div { display: grid; gap: 0.2rem; align-content: start; }
 .facts-row dt { color: var(--muted); font-size: 0.78rem; }
 .facts-row dd { margin: 0; font-weight: 650; }
-.facts-move { grid-template-columns: 1.5fr 0.8fr 0.8fr auto; margin-top: 0.9rem; padding-top: 0; border-top: 0; align-items: end; }
+.facts-move { grid-template-columns: 1.4fr 0.7fr 0.9fr 0.8fr auto; margin-top: 0.9rem; padding-top: 0; border-top: 0; align-items: end; }
 .facts-move .move-actions { display: flex; flex-direction: row; flex-wrap: nowrap; gap: 0.35rem; align-items: center; justify-content: flex-end; }
 .date-late { color: var(--danger); }
 .note-actions { justify-content: flex-end; }

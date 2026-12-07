@@ -224,11 +224,26 @@ export function updateNextMove(data: Dataset, dealId: string, input: NextMoveInp
   }
   const parsed = parseNextMove(input);
   if (!parsed.ok) return parsed;
+  let assigneeId = deal.assigneeId;
+  let responsibleName = deal.responsibleName;
+  if (parsed.value.nextAction && parsed.value.nextActionOwner === "us") {
+    const users = data.users ?? [];
+    const chosen = users.find((user) => user.id === (input.assigneeId ?? "").trim());
+    if (users.length > 0 && !chosen) {
+      return { ok: false, errors: { assigneeId: "Choose who on the team has this task." } };
+    }
+    if (chosen) {
+      assigneeId = chosen.id;
+      responsibleName = chosen.name;
+    }
+  }
   const updated: Deal = {
     ...deal,
     nextAction: parsed.value.nextAction,
     nextActionOwner: parsed.value.nextActionOwner,
     dueDate: parsed.value.dueDate,
+    assigneeId,
+    responsibleName,
     taskDueDate: parsed.value.nextActionOwner === "us" ? parsed.value.dueDate : deal.taskDueDate ?? null,
     updatedAt: ids.now(),
   };

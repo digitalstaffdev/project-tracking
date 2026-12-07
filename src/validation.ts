@@ -36,6 +36,7 @@ export type NextMoveInput = {
   nextAction: string;
   nextActionOwner: "" | Owner;
   dueDate: string;
+  assigneeId?: string;
 };
 
 export type ParsedNextMove = {

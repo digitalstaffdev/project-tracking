@@ -55,14 +55,15 @@ describe.skipIf(!enabled)("postgres API", () => {
       }),
     );
     expect(created.status).toBe(200);
-    const createdBody = (await created.json()) as { createdId: string };
+    const createdBody = (await created.json()) as { createdId: string; data: Dataset };
     const id = createdBody.createdId;
+    const userId = createdBody.data.users[0]?.id;
 
     const dated = await handle(
       new Request(`http://localhost/api/deals/${id}/next-move`, {
         method: "PUT",
         headers: { cookie, "content-type": "application/json" },
-        body: JSON.stringify({ nextAction: "Send the quote", nextActionOwner: "us", dueDate: "2026-12-05" }),
+        body: JSON.stringify({ nextAction: "Send the quote", nextActionOwner: "us", dueDate: "2026-12-05", assigneeId: userId }),
       }),
     );
     expect(dated.status).toBe(200);

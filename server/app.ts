@@ -179,6 +179,7 @@ async function editNextMove(deps: AppDeps, ctx: RequestCtx): Promise<Response> {
     nextAction: text(ctx.body.nextAction),
     nextActionOwner: owner(ctx.body.nextActionOwner),
     dueDate: text(ctx.body.dueDate),
+    assigneeId: text(ctx.body.assigneeId),
   };
   const id = ctx.params.id ?? "";
   return commit(deps, (current) => updateNextMove(current, id, input, liveIds()));

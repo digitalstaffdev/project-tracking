@@ -164,6 +164,24 @@ describe("stage changes, contacts, and notes", () => {
     expect(titles(data, active("waiting"))).toEqual(["Quote"]);
   });
 
+  it("requires a person when the next step is in our court", () => {
+    const data = dataset(
+      [deal({ id: "d1", title: "Quote", stage: "proposal", nextAction: "Send quote", nextActionOwner: "us" })],
+      { users: [{ id: "u-miljan", name: "Miljan", email: "miljan@example.com", phone: null }] },
+    );
+    expect(updateNextMove(data, "d1", { nextAction: "Send the contract", nextActionOwner: "us", dueDate: "2026-12-13" }, ids).ok).toBe(false);
+    const saved = dataOf(
+      updateNextMove(data, "d1", { nextAction: "Send the contract", nextActionOwner: "us", dueDate: "2026-12-13", assigneeId: "u-miljan" }, ids),
+    );
+    expect(saved.deals[0]).toMatchObject({
+      nextAction: "Send the contract",
+      nextActionOwner: "us",
+      dueDate: "2026-12-13",
+      assigneeId: "u-miljan",
+      responsibleName: "Miljan",
+    });
+  });
+
   it("pauses and closes deals, then reopens without restoring the old step", () => {
     let data = dataset([
       deal({ id: "pause", title: "Pause me", stage: "decision", nextAction: "Wait for legal", nextActionOwner: "us", dueDate: "2026-12-06" }),
