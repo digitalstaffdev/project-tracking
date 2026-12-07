@@ -2,7 +2,7 @@ import { Pool, types, type Pool as PgPool, type PoolClient } from "pg";
 import type { Dataset } from "../src/types.ts";
 import type { AuthStore } from "./auth.ts";
 import type { AccountUser } from "../src/types.ts";
-import { mapContact, mapDeal, mapNote, mapTeamMember, type ContactRow, type DealRow, type NoteRow, type TeamMemberRow } from "./rows.ts";
+import { mapContact, mapDeal, mapNote, mapTask, mapTeamMember, type ContactRow, type DealRow, type NoteRow, type TaskRow, type TeamMemberRow } from "./rows.ts";
 import type { TrackerStore } from "./tracker.ts";
 
 const TRACKER_LOCK = 481516234;
@@ -78,12 +78,14 @@ async function readDataset(client: PoolClient): Promise<Dataset> {
   const deals = await client.query<DealRow>("SELECT * FROM deals");
   const contacts = await client.query<ContactRow>("SELECT * FROM contacts");
   const notes = await client.query<NoteRow>("SELECT * FROM notes");
+  const tasks = await client.query<TaskRow>("SELECT * FROM project_tasks ORDER BY position");
   const team = await client.query<TeamMemberRow>("SELECT * FROM team_members");
   return {
     version: 1,
     deals: deals.rows.map(mapDeal),
     contacts: contacts.rows.map(mapContact),
     notes: notes.rows.map(mapNote),
+    tasks: tasks.rows.map(mapTask),
     teamMembers: team.rows.map(mapTeamMember),
     users: [],
   };
@@ -129,6 +131,13 @@ async function replaceDataset(client: PoolClient, data: Dataset): Promise<void> 
     await client.query(
       `INSERT INTO notes (id, deal_id, body, created_at) VALUES ($1, $2, $3, $4)`,
       [note.id, note.dealId, note.body, note.createdAt],
+    );
+  }
+  const tasks = [...(data.tasks ?? [])].sort((a, b) => Number(a.parentId !== null) - Number(b.parentId !== null));
+  for (const task of tasks) {
+    await client.query(
+      `INSERT INTO project_tasks (id, deal_id, parent_id, title, done, blocker, position) VALUES ($1, $2, $3, $4, $5, $6, $7)`,
+      [task.id, task.dealId, task.parentId, task.title, task.done, task.blocker, task.position],
     );
   }
   await client.query("DELETE FROM team_members");

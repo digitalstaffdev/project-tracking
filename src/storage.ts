@@ -1,6 +1,6 @@
 import { isValidDateOnly } from "./dates";
 import { isStage } from "./stages";
-import type { AccountUser, Contact, Dataset, Deal, Note, TeamMember } from "./types";
+import type { AccountUser, Contact, Dataset, Deal, Note, ProjectTask, TeamMember } from "./types";
 
 export const STORAGE_KEY = "deal-tracker:v1";
 
@@ -16,7 +16,7 @@ export type KeyValueStore = {
 };
 
 export function emptyDataset(): Dataset {
-  return { version: 1, deals: [], contacts: [], notes: [], teamMembers: [], users: [] };
+  return { version: 1, deals: [], contacts: [], notes: [], tasks: [], teamMembers: [], users: [] };
 }
 
 export function completeDataset(data: Dataset): Dataset {
@@ -24,6 +24,7 @@ export function completeDataset(data: Dataset): Dataset {
     version: 1,
     contacts: data.contacts,
     notes: data.notes,
+    tasks: data.tasks ?? [],
     teamMembers: data.teamMembers ?? [],
     users: data.users ?? [],
     deals: data.deals.map((deal) => ({
@@ -130,9 +131,18 @@ function isNote(value: unknown): value is Note {
   return isInstant(value.createdAt);
 }
 
+function isProjectTask(value: unknown): value is ProjectTask {
+  if (!isRecord(value)) return false;
+  if (!isPresentText(value.id) || !isPresentText(value.dealId) || !isPresentText(value.title)) return false;
+  if (value.parentId !== null && typeof value.parentId !== "string") return false;
+  if (typeof value.done !== "boolean" || typeof value.blocker !== "boolean") return false;
+  return typeof value.position === "number" && Number.isFinite(value.position);
+}
+
 export function isDataset(value: unknown): value is Dataset {
   if (!isRecord(value) || value.version !== 1) return false;
   if (!Array.isArray(value.deals) || !Array.isArray(value.contacts) || !Array.isArray(value.notes)) return false;
+  if (value.tasks !== undefined && (!Array.isArray(value.tasks) || !value.tasks.every(isProjectTask))) return false;
   if (value.teamMembers !== undefined && (!Array.isArray(value.teamMembers) || !value.teamMembers.every(isTeamMember))) return false;
   if (value.users !== undefined && (!Array.isArray(value.users) || !value.users.every(isAccountUser))) return false;
   return value.deals.every(isDeal) && value.contacts.every(isContact) && value.notes.every(isNote);

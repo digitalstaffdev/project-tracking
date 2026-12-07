@@ -1,5 +1,5 @@
 import { isStage } from "../src/stages.ts";
-import type { Contact, Deal, Note, Owner, TeamMember } from "../src/types.ts";
+import type { Contact, Deal, Note, Owner, ProjectTask, TeamMember } from "../src/types.ts";
 
 export type DealRow = {
   id: string;
@@ -35,6 +35,16 @@ export type ContactRow = {
   role: string | null;
   email: string | null;
   phone: string | null;
+};
+
+export type TaskRow = {
+  id: string;
+  deal_id: string;
+  parent_id: string | null;
+  title: string;
+  done: boolean;
+  blocker: boolean;
+  position: number;
 };
 
 export type NoteRow = {
@@ -107,6 +117,18 @@ export function mapContact(row: ContactRow): Contact {
     role: row.role,
     email: row.email,
     phone: row.phone,
+  };
+}
+
+export function mapTask(row: TaskRow): ProjectTask {
+  return {
+    id: row.id,
+    dealId: row.deal_id,
+    parentId: row.parent_id,
+    title: row.title,
+    done: row.done,
+    blocker: row.blocker,
+    position: row.position,
   };
 }
 

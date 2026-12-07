@@ -161,6 +161,7 @@ export function buildSampleDataset(today: string): Dataset {
     })) as Deal[],
     teamMembers: [],
     users: [],
+    tasks: [],
     contacts: [
       {
         id: "20000000-0000-4000-8000-000000000001",

@@ -7,11 +7,12 @@ import { ContactDialog } from "../components/ContactDialog";
 import { Dialog, FormAlert } from "../components/Dialog";
 import { EditDealDialog } from "../components/EditDealDialog";
 import { NextMoveDialog } from "../components/NextMoveDialog";
+import { TaskList } from "../components/TaskList";
 import { dashboardReturnPath } from "../dashboardState";
 import { dueStatus, formatDateOnly, formatTimestamp } from "../dates";
 import { assigneeOf, reminderTarget, taskDue } from "../reminders";
 import { addNote, liveIds, removeContact } from "../mutations";
-import { contactsForDeal, hasNextAction, inOurCourt, notesForDeal } from "../queries";
+import { contactsForDeal, hasNextAction, notesForDeal } from "../queries";
 import { isActiveStage, STAGE_LABEL } from "../stages";
 import { useStore } from "../store";
 import type { AccountUser, Contact, Deal } from "../types";
@@ -96,7 +97,7 @@ export function DealPage() {
             </div>
           </dl>
         </section>
-        <section className={inOurCourt(deal) ? "panel next-move ours" : "panel next-move"} aria-labelledby="next-move-heading">
+        <section className="panel next-move" aria-labelledby="next-move-heading">
           <div className="section-head">
             <h2 id="next-move-heading">Next move</h2>
             {active ? (
@@ -135,6 +136,7 @@ export function DealPage() {
             <p>{`${STAGE_LABEL[deal.stage]}. Next steps stay off until the deal is reopened from Edit details.`}</p>
           ) : null}
         </section>
+        <TaskList dealId={deal.id} />
         <div className="detail-split">
         <NotesSection dealId={deal.id} notes={notes} commit={commit} />
         <section className="panel" aria-labelledby="contacts-heading">

@@ -2,12 +2,15 @@ import { randomUUID } from "node:crypto";
 import {
   addContact,
   addNote,
+  addProjectTask,
   createDeal,
   liveIds,
   removeContact,
+  removeProjectTask,
   saveTeamMember,
   updateContact,
   updateDealDetails,
+  updateProjectTask,
   updateNextMove,
   type ContactInput,
   type DealDetailsInput,
@@ -63,6 +66,9 @@ export function createApp(input: AppDeps): (request: Request) => Promise<Respons
     { method: "PATCH", path: "/api/contacts/:id", auth: true, handle: (ctx) => editContact(deps, ctx) },
     { method: "DELETE", path: "/api/contacts/:id", auth: true, handle: (ctx) => deleteContact(deps, ctx) },
     { method: "POST", path: "/api/deals/:id/notes", auth: true, handle: (ctx) => createNote(deps, ctx) },
+    { method: "POST", path: "/api/deals/:id/tasks", auth: true, handle: (ctx) => createTask(deps, ctx) },
+    { method: "PATCH", path: "/api/tasks/:id", auth: true, handle: (ctx) => editTask(deps, ctx) },
+    { method: "DELETE", path: "/api/tasks/:id", auth: true, handle: (ctx) => deleteTask(deps, ctx) },
     { method: "POST", path: "/api/team", auth: true, handle: (ctx) => saveTeam(deps, ctx) },
     { method: "PATCH", path: "/api/users/:id", auth: true, handle: (ctx) => savePhone(deps, ctx) },
     { method: "POST", path: "/api/reminders/run", auth: true, handle: () => reminders(deps) },
@@ -209,6 +215,24 @@ async function saveTeam(deps: AppDeps, ctx: RequestCtx): Promise<Response> {
 async function reminders(deps: AppDeps): Promise<Response> {
   const summary = await runReminders({ tracker: deps.tracker, now: deps.now(), sendSms: deps.sendSms });
   return json(200, summary);
+}
+
+async function createTask(deps: AppDeps, ctx: RequestCtx): Promise<Response> {
+  const parent = text(ctx.body.parentId).trim();
+  return commit(deps, (current) =>
+    addProjectTask(current, ctx.params.id ?? "", { title: text(ctx.body.title), parentId: parent || null }, liveIds()),
+  );
+}
+
+async function editTask(deps: AppDeps, ctx: RequestCtx): Promise<Response> {
+  const done = typeof ctx.body.done === "boolean" ? ctx.body.done : undefined;
+  const blocker = typeof ctx.body.blocker === "boolean" ? ctx.body.blocker : undefined;
+  const title = "title" in ctx.body ? text(ctx.body.title) : undefined;
+  return commit(deps, (current) => updateProjectTask(current, ctx.params.id ?? "", { done, blocker, title }, liveIds()));
+}
+
+async function deleteTask(deps: AppDeps, ctx: RequestCtx): Promise<Response> {
+  return commit(deps, (current) => removeProjectTask(current, ctx.params.id ?? "", liveIds()));
 }
 
 async function createNote(deps: AppDeps, ctx: RequestCtx): Promise<Response> {

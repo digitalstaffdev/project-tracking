@@ -371,6 +371,88 @@ export function stampReminders(data: Dataset, dealIds: string[], sentAt: string)
   };
 }
 
+export type TaskPatch = {
+  title?: string;
+  done?: boolean;
+  blocker?: boolean;
+};
+
+export function addProjectTask(
+  data: Dataset,
+  dealId: string,
+  input: { title: string; parentId?: string | null },
+  ids: IdSource,
+): MutationResult {
+  const deal = findDeal(data, dealId);
+  if (!deal) return { ok: false, errors: { form: "This project is no longer in the tracker." } };
+  const title = input.title.trim();
+  if (!title) return { ok: false, errors: { title: "Enter a task." } };
+  const existing = data.tasks ?? [];
+  const parentId = input.parentId ?? null;
+  if (parentId) {
+    const parent = existing.find((task) => task.id === parentId && task.dealId === dealId);
+    if (!parent) return { ok: false, errors: { form: "That task is no longer on this project." } };
+    if (parent.parentId) return { ok: false, errors: { form: "A subtask cannot have its own subtask." } };
+  }
+  const siblings = existing.filter((task) => task.dealId === dealId && task.parentId === parentId);
+  const position = siblings.reduce((max, task) => Math.max(max, task.position), 0) + 1;
+  const task = {
+    id: ids.id(),
+    dealId,
+    parentId,
+    title,
+    done: false,
+    blocker: false,
+    position,
+  };
+  return {
+    ok: true,
+    data: {
+      ...replaceDeal(data, { ...deal, updatedAt: ids.now() }),
+      tasks: [...existing, task],
+    },
+    createdId: task.id,
+  };
+}
+
+export function updateProjectTask(data: Dataset, taskId: string, patch: TaskPatch, ids: IdSource): MutationResult {
+  const currentTasks = data.tasks ?? [];
+  const task = currentTasks.find((item) => item.id === taskId);
+  if (!task) return { ok: false, errors: { form: "That task is no longer on this project." } };
+  const deal = findDeal(data, task.dealId);
+  if (!deal) return { ok: false, errors: { form: "This project is no longer in the tracker." } };
+  const title = patch.title === undefined ? task.title : patch.title.trim();
+  if (!title) return { ok: false, errors: { title: "Enter a task." } };
+  const blocker = patch.blocker ?? task.blocker;
+  const tasks = currentTasks.map((item) => {
+    if (item.id === taskId) {
+      return { ...item, title, done: patch.done ?? item.done, blocker };
+    }
+    if (blocker && item.dealId === task.dealId) return { ...item, blocker: false };
+    return item;
+  });
+  return { ok: true, data: { ...replaceDeal(data, { ...deal, updatedAt: ids.now() }), tasks } };
+}
+
+export function removeProjectTask(data: Dataset, taskId: string, ids: IdSource): MutationResult {
+  const currentTasks = data.tasks ?? [];
+  const task = currentTasks.find((item) => item.id === taskId);
+  if (!task) return { ok: false, errors: { form: "That task is no longer on this project." } };
+  const deal = findDeal(data, task.dealId);
+  if (!deal) return { ok: false, errors: { form: "This project is no longer in the tracker." } };
+  const drop = new Set<string>([taskId]);
+  for (const item of currentTasks) {
+    if (item.parentId && drop.has(item.parentId)) drop.add(item.id);
+  }
+  return {
+    ok: true,
+    data: {
+      ...replaceDeal(data, { ...deal, updatedAt: ids.now() }),
+      tasks: currentTasks.filter((item) => !drop.has(item.id)),
+    },
+  };
+}
+
 export function addNote(data: Dataset, dealId: string, body: string, ids: IdSource): MutationResult {
   const deal = findDeal(data, dealId);
   if (!deal) return { ok: false, errors: { form: "This deal is no longer in the tracker." } };

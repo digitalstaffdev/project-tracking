@@ -4,7 +4,7 @@ import { api, readApi, usesApi, type RemoteWrite } from "./api";
 import { localToday } from "./dates";
 import { buildSampleDataset } from "./fixtures";
 import type { MutationResult } from "./mutations";
-import { emptyDataset, loadDataset, saveDataset, SAVE_ERROR } from "./storage";
+import { completeDataset, emptyDataset, loadDataset, saveDataset, SAVE_ERROR } from "./storage";
 import type { Dataset } from "./types";
 import { useToday } from "./useToday";
 import type { FieldErrors } from "./validation";
@@ -39,8 +39,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   dataRef.current = data;
 
   const applyDataset = useCallback((next: Dataset) => {
-    dataRef.current = next;
-    setData(next);
+    const filled = completeDataset(next);
+    dataRef.current = filled;
+    setData(filled);
   }, []);
 
   const loadRemoteDataset = useCallback(async () => {

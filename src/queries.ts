@@ -1,7 +1,7 @@
 import { dueStatus } from "./dates";
 import { dealMatchesQuery } from "./search";
 import { isActiveStage, lifecycleOf, type Lifecycle, type Stage } from "./stages";
-import type { Contact, Dataset, Deal, Note } from "./types";
+import type { Contact, Dataset, Deal, Note, ProjectTask } from "./types";
 
 export type QuickView = "my_tasks" | "work_today" | "our_court" | "waiting" | "needs_step";
 
@@ -39,6 +39,17 @@ export function inWorkToday(deal: Deal, today: string): boolean {
 
 export function contactsForDeal(data: Dataset, dealId: string): Contact[] {
   return data.contacts.filter((contact) => contact.dealId === dealId);
+}
+
+export function tasksForDeal(data: Dataset, dealId: string): ProjectTask[] {
+  return (data.tasks ?? [])
+    .filter((task) => task.dealId === dealId)
+    .sort((a, b) => a.position - b.position || a.title.localeCompare(b.title));
+}
+
+/** The open task that has to finish before the project can move forward. */
+export function blockerForDeal(data: Dataset, dealId: string): ProjectTask | null {
+  return tasksForDeal(data, dealId).find((task) => task.blocker && !task.done) ?? null;
 }
 
 export function notesForDeal(data: Dataset, dealId: string): Note[] {

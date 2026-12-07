@@ -52,11 +52,23 @@ export type Note = {
   createdAt: string;
 };
 
+/** A task on a project. A task may sit under one other task. One open task can be the blocker. */
+export type ProjectTask = {
+  id: string;
+  dealId: string;
+  parentId: string | null;
+  title: string;
+  done: boolean;
+  blocker: boolean;
+  position: number;
+};
+
 export type Dataset = {
   version: 1;
   deals: Deal[];
   contacts: Contact[];
   notes: Note[];
+  tasks: ProjectTask[];
   teamMembers: TeamMember[];
   users: AccountUser[];
 };

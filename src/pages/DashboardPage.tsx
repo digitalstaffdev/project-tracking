@@ -5,7 +5,7 @@ import { OwnerBadge, StageBadge, UrgencyBadge } from "../components/Badges";
 import { dueStatus, formatDateOnly, formatUpdated } from "../dates";
 import { assigneeOf, taskDue } from "../reminders";
 import { parseDashboard, rememberDashboardQuery, selectionSearch } from "../dashboardState";
-import { hasNextAction, inOurCourt, overviewCounts, selectDeals, stageChoiceCounts, type QuickView } from "../queries";
+import { blockerForDeal, hasNextAction, overviewCounts, selectDeals, stageChoiceCounts, type QuickView } from "../queries";
 import { lifecycleOf, STAGE_LABEL, stagesIn, type Lifecycle } from "../stages";
 import { useStore } from "../store";
 import type { AccountUser, Deal } from "../types";
@@ -147,7 +147,7 @@ export function DashboardPage() {
               </thead>
               <tbody>
                 {rows.map((deal) => (
-                  <DealRow key={deal.id} deal={deal} today={today} users={data.users} />
+                  <DealRow key={deal.id} deal={deal} today={today} users={data.users} blocker={blockerForDeal(data, deal.id)?.title ?? null} />
                 ))}
               </tbody>
             </table>
@@ -213,17 +213,22 @@ function emptyMessage(total: number, query: string): string {
   return "No deals in this view.";
 }
 
-function DealRow({ deal, today, users }: { deal: Deal; today: string; users: AccountUser[] }) {
+function DealRow({ deal, today, users, blocker }: { deal: Deal; today: string; users: AccountUser[]; blocker: string | null }) {
   const active = lifecycleOf(deal.stage) === "active";
   const assignee = assigneeOf(deal, users);
   const due = taskDue(deal);
   const status = deal.nextActionOwner === "us" && due ? dueStatus(due, today) : "none";
   return (
-    <tr className={inOurCourt(deal) ? "ours" : undefined}>
+    <tr>
       <td>
         <Link className="issue-link" to={`/deals/${deal.id}`}>
           {deal.title}
         </Link>
+        {blocker ? (
+          <p className="blocker-line">
+            Blocked by <strong>{blocker}</strong>
+          </p>
+        ) : null}
         {deal.nextTask ? <p className="project-line quiet">Next: {deal.nextTask}</p> : null}
       </td>
       <td>{deal.company ?? "—"}</td>

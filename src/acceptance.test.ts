@@ -5,14 +5,17 @@ import { buildSampleDataset, SAMPLE_IDS } from "./fixtures";
 import {
   addContact,
   addNote,
+  addProjectTask,
   createDeal,
   removeContact,
+  removeProjectTask,
   updateDealDetails,
   updateNextMove,
+  updateProjectTask,
   type IdSource,
   type MutationResult,
 } from "./mutations";
-import { notesForDeal, overviewCounts, selectDeals, type DashboardSelection } from "./queries";
+import { blockerForDeal, notesForDeal, overviewCounts, selectDeals, tasksForDeal, type DashboardSelection } from "./queries";
 import { emptyDataset } from "./storage";
 import type { Dataset, Deal } from "./types";
 
@@ -55,7 +58,15 @@ function deal(partial: Partial<Deal> & Pick<Deal, "id" | "title">): Deal {
 }
 
 function dataset(deals: Deal[], extras: Partial<Dataset> = {}): Dataset {
-  return { version: 1, deals, contacts: extras.contacts ?? [], notes: extras.notes ?? [], teamMembers: extras.teamMembers ?? [], users: extras.users ?? [] };
+  return {
+    version: 1,
+    deals,
+    contacts: extras.contacts ?? [],
+    notes: extras.notes ?? [],
+    tasks: extras.tasks ?? [],
+    teamMembers: extras.teamMembers ?? [],
+    users: extras.users ?? [],
+  };
 }
 
 function titles(data: Dataset, selection: DashboardSelection): string[] {
@@ -304,6 +315,22 @@ describe("sample data and dashboard address", () => {
     expect(notesForDeal(data, SAMPLE_IDS.maple).map((item) => item.body)[0]).toContain("revised quote");
     const counts = overviewCounts(data.deals, today);
     expect(counts).toMatchObject({ work_today: 2, our_court: 5, waiting: 1, needs_step: 1, active: 7, on_hold: 1, closed: 3, won: 1, lost: 1, shut_down: 1 });
+  });
+
+  it("keeps one open blocker and nests a subtask under a task", () => {
+    const ids = clock();
+    const base = dataset([deal({ id: "job", title: "Buildout" })]);
+    const withParent = dataOf(addProjectTask(base, "job", { title: "Waiting on the clinic" }, ids));
+    const parent = tasksForDeal(withParent, "job")[0]!;
+    const withChild = dataOf(addProjectTask(withParent, "job", { title: "Send the form", parentId: parent.id }, ids));
+    const marked = dataOf(updateProjectTask(withChild, parent.id, { blocker: true }, ids));
+    const child = tasksForDeal(marked, "job").find((task) => task.parentId === parent.id)!;
+    const switched = dataOf(updateProjectTask(marked, child.id, { blocker: true }, ids));
+    expect(blockerForDeal(switched, "job")?.title).toBe("Send the form");
+    expect(tasksForDeal(switched, "job").filter((task) => task.blocker)).toHaveLength(1);
+    expect(addProjectTask(switched, "job", { title: "Too deep", parentId: child.id }, ids)).toMatchObject({ ok: false });
+    const removed = dataOf(removeProjectTask(switched, parent.id, ids));
+    expect(tasksForDeal(removed, "job")).toEqual([]);
   });
 
   it("parses tabs, views, and stages", () => {
